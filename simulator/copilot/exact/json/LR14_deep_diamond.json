@@ -1,0 +1,115 @@
+{
+ "case": "LR14_deep_diamond",
+ "H": 80.0,
+ "status": "optimal",
+ "gap": 0.0,
+ "solve_s": 272.8,
+ "objective": 708.0,
+ "profit": 708.0,
+ "revenue": 900.0,
+ "raw": 192.0,
+ "fixed": 0.0,
+ "fixed_rule": "inherited: one full week's fixed expense per started week",
+ "opening_cash": 100000.0,
+ "cash_low": 99888.0,
+ "closing_cash": 100708.0,
+ "check_ok": true,
+ "machines": {
+  "0-0": [
+   {
+    "s": "A3",
+    "n": 2,
+    "start": 3.0,
+    "end": 11.0,
+    "setup": 3.0
+   },
+   {
+    "s": "B3",
+    "n": 9,
+    "start": 14.0,
+    "end": 64.0,
+    "setup": 3.0
+   }
+  ],
+  "0-1": [
+   {
+    "s": "A3",
+    "n": 2,
+    "start": 3.0,
+    "end": 11.0,
+    "setup": 3.0
+   },
+   {
+    "s": "B3",
+    "n": 3,
+    "start": 14.0,
+    "end": 29.0,
+    "setup": 3.0
+   },
+   {
+    "s": "A3",
+    "n": 8,
+    "start": 32.0,
+    "end": 64.0,
+    "setup": 3.0
+   }
+  ],
+  "1-0": [
+   {
+    "s": "A6",
+    "n": 1,
+    "start": 19.0,
+    "end": 25.0,
+    "setup": 4.0
+   },
+   {
+    "s": "B6",
+    "n": 5,
+    "start": 29.0,
+    "end": 72.0,
+    "setup": 4.0
+   }
+  ],
+  "1-1": [
+   {
+    "s": "B6",
+    "n": 1,
+    "start": 19.0,
+    "end": 26.0,
+    "setup": 4.0
+   },
+   {
+    "s": "A6",
+    "n": 5,
+    "start": 30.0,
+    "end": 70.0,
+    "setup": 4.0
+   }
+  ],
+  "2-0": [
+   {
+    "s": "A9",
+    "n": 6,
+    "start": 32.0,
+    "end": 80.0,
+    "setup": 5.0
+   }
+  ]
+ },
+ "buys": [
+  {
+   "raw": "A0",
+   "qty": 24,
+   "cost": 192.0,
+   "first": 3.0
+  }
+ ],
+ "sold": [
+  {
+   "product": "A12",
+   "price": 150.0,
+   "demand": 6.0,
+   "sold": 6
+  }
+ ]
+}

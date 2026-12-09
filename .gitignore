@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+# LaTeX build files
+Reports/*.aux
+Reports/*.log
+Reports/*.out
+Reports/*.toc
+# Compiled binaries and scratch
+CPP_Model/unit_lr
+CPP_Model/unit_lr.exe
+*.o
+*.exe
+*.log
+*.tmp
+*.bak
+*.old
+*.swp
+*~
+t_*
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# Zips of the project itself
+*.zip
+_cleanup_pending_delete/

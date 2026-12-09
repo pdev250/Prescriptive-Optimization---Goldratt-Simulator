@@ -1,0 +1,1453 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,array,tabularx}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small Goldratt Params-390: Complete Methodology and the Per-Unit Model}
+\fancyhead[R]{\small 25 November 2026}
+\fancyfoot[C]{\small\thepage}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ub}{\bar Z}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\begin{document}
+\tableofcontents
+\thispagestyle{empty}
+\newpage
+
+\begin{center}
+{\LARGE\bfseries Goldratt Factory Scheduling and Profit Optimization}\\[4pt]
+{\Large Complete Project Methodology, with the Per-Unit Model in Full Depth}\\[10pt]
+{\large Pranav Dev}\\[2pt]
+November 25, 2026
+\end{center}
+\vspace{4pt}
+
+\section*{How to Read This Report}
+\addcontentsline{toc}{section}{How to Read This Report}
+
+This is the single, self-contained write-up of the project: what the problem is, every formulation we
+tried and why each was set aside, and -- in much greater depth, because it is the final deliverable --
+the per-unit MILP that is the project's own final methodology. A reader opening this for the first time needs
+nothing else: Part~\ref{part:problem} states the business problem from scratch, Part~\ref{part:history}
+is a fast tour of the road here, Part~\ref{part:perunit} explains the per-unit model constraint by
+constraint with plain-English reasoning, the governing equation and matching pseudo-code copied from the
+actual implementation, Part~\ref{part:challenges} explains how the model got from a base
+version to today's -- including one idea we deliberately chose not to build and why -- and the
+remaining parts give validation, results, limitations and next steps. A handful of simple diagrams (circles
+for production units, squares for machines or fixed points, lines for ordering or material flow) are placed
+wherever a picture says it faster than algebra.
+
+\part{The Business Problem}\label{part:problem}
+
+\section{What the Factory Does}
+
+The case is the Params-390 factory from the Goldratt process simulator. It makes 8 finished products
+(A through H) from 6 raw materials. The 27 workstations are served by 5 groups of identical parallel
+machines, each group with its own changeover (setup) time. Material flows through a bill of materials up to
+five levels deep, and several products need components arriving together from different upstream lines. We
+start with 10{,}000 in opening cash, raw material is paid for the instant it is purchased, and a fixed
+expense of 20{,}000 is charged for the week. Total demand across all eight products is 391 units.
+
+\textbf{The decision to make.} How much raw material to buy, how to sequence production on every machine,
+and how much of each product to sell (capped at demand), so as to maximise cash profit (revenue minus
+raw-material purchases minus the fixed expense) when the factory is given $N$ working days. One working day
+is 480 minutes, so a full five-day week is 2{,}400 minutes. A companion question asked along the way: what
+is the \emph{fewest} minutes the factory needs to deliver all 391 units?
+
+\begin{center}\small
+\begin{tabular}{@{}clrrL{6.8cm}@{}}
+\toprule
+Group & Line (colour) & Machines & Setup (min) & Stations (processing minutes per unit)\\
+\midrule
+0 & row 9 (blue)   & 3 & 0  & A9 (3), B9 (35), C9 (4), D9 (30), E9 (5), F9 (42), G9 (2), H9 (30)\\
+1 & row 2 (cyan)   & 2 & 15 & B2 (2), C2 (3), E2 (1), G2 (2)\\
+2 & row 6 (red)    & 3 & 0  & A6 (10), C6 (3), E6 (7), G6 (4)\\
+3 & row 1 (pink)   & 3 & 15 & B1 (2), C1 (2), D1 (1), E1 (1), F1 (3)\\
+4 & row 3 (brown)  & 3 & 5  & B3 (2), C3 (3), D3 (2), E3 (2), F3 (2), G3 (2)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Reading a station's name.} A station's label is \emph{product letter + the original simulator's own
+row number} (1, 2, 3, 6, or 9 -- not renumbered to 0--4), which is not the same thing as the Group column
+above. G2, for instance, is product G's operation on \emph{row 2}, which the Group column shows is Group~1
+(cyan, 2 machines, 15-minute setup) -- so G2 already runs on a group with 2 machines, not a hypothetical one.
+What having 2 machines (rather than 1) in a group changes for scheduling is worked through with a concrete
+example in Section~\ref{sec:mcut}.
+
+Opening work in process is 94 units (G2: 30, C2: 24, E3: 30, A6: 10) -- these units already exist at time
+zero and need no raw-material purchase. Every group has mean time to failure 1{,}000 minutes and mean time
+to repair 10 minutes (about 99\% availability); breakdowns are not modelled in any formulation in this
+report (Part~\ref{part:limits} explains why that is a reasonable simplification here, and a quirk in the
+simulator's own breakdown logic).
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Product & Demand & Price & Revenue if fully sold & Fed by\\
+\midrule
+A10 & 100 & 80  & 8{,}000  & A9\\
+B10 & 20  & 420 & 8{,}400  & B9\\
+C10 & 50  & 75  & 3{,}750  & C9\\
+D10 & 40  & 300 & 12{,}000 & D9\\
+E10 & 95  & 90  & 8{,}550  & E9\\
+F10 & 16  & 320 & 5{,}120  & F9\\
+G10 & 50  & 80  & 4{,}000  & G9\\
+H10 & 20  & 310 & 6{,}200  & H9\\
+\midrule
+Total & 391 & & 56{,}020 &\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Raw material for the full demand costs 23{,}964, so the most the factory can contribute before the fixed
+expense is $56{,}020-23{,}964=32{,}056$, and the profit ceiling after the 20{,}000 fixed expense is at most
+\textbf{12{,}056}. This single number recurs throughout the report: it is what every certificate of
+optimality is measured against.
+
+\section{Why This Is Hard}
+
+Three things compound. \textbf{Convergent assembly}: several products need parts to arrive together from
+different lines, so a schedule that is locally fine on one line can starve another. \textbf{Shared,
+changeover-charged machines}: each group's machines are interchangeable but a changeover is paid whenever a
+machine switches which station it is running, so sequencing (not just quantities) changes the answer.
+\textbf{Cash as a constraint, not just a score}: because raw material is paid for immediately and cash must
+never go negative, a schedule that is fine on paper can be infeasible in time -- a late sale cannot bail out
+an earlier purchase. The project's governing rule throughout has been: SCIP/MILP only (PySCIPOpt), no CP-SAT,
+no time-bucketing. Everything in this report respects that rule.
+
+\part{The Road Here: Formulations Tried and Retired}\label{part:history}
+
+Before settling on the per-unit model, several formulations were built, tested, and set aside. Each taught
+something that shaped what came after; none is wrong so much as incomplete for what we needed next. Model
+labels (M2, M5, M8, \ldots) were reused over time as ideas were revisited, so this table gives, for each
+attempt, what was built, what happened, why it was not carried forward, and what had been missed.
+
+\begin{longtable}{@{}L{2.5cm}L{3.7cm}L{4.0cm}L{4.0cm}@{}}
+\toprule
+\textbf{Approach} & \textbf{Outcome} & \textbf{Why not carried forward} & \textbf{What had been missed}\\
+\midrule\endhead
+Early lot-based makespan MILP (3 lots per node, October; predates the M-series) & 2{,}806-minute finish; LP
+bound gap 168\% after 2 minutes; raw cost 23{,}484, ending cash 42{,}536 & \textbf{Superseded.} Whole-lot
+purchasing produced an apparent structural cash shortfall (about a 13{,}500 credit line) that does not
+appear once purchasing is unit-level & The raw-cost gap (480 = 30 units of G at 16) exactly equals G2's
+opening WIP, suggesting the model double-credited that opening stock\\
+\addlinespace
+\textbf{M2} aggregate ceiling (quantities only, group capacity as pooled minutes) & Proven upper bounds:
+12{,}056 for 3 days and up, 4{,}346 for 2 days, $-5{,}490$ for 1 day & \textbf{Kept.} Cannot make a schedule;
+it is the backbone of every certificate & Ignores sequencing and changeovers, so it is loose where timing
+binds\\
+\addlinespace
+\textbf{M3/M4} stepped time (60-minute buckets) & First real plans; 3{,}337 on day 3 against 8{,}956 from the
+real-clock method & Retired, kept only as the source of the 1- and 2-day plans & Whole units per period
+discarded sub-period capacity; a unit finished in one period was usable only in the next, adding about 240
+minutes of waiting across five BOM levels\\
+\addlinespace
+Real-clock event simulator with randomized dispatch search & Schedule finishing all demand at 1{,}673, later
+1{,}544 minutes, profit 12{,}056 (optimal for 4--5 days); day 3 only 8{,}956 & A search, not a formulation;
+kept as checker and executor & First dispatcher used plain critical ratio: one machine changed station 61
+times in 480 minutes, fixed by a Drum-Buffer-Rope rule\\
+\addlinespace
+Group-by-group and department-by-department MILPs, Benders loop & Finishes of 1{,}954 to 2{,}861 minutes
+against 1{,}544 already known & Abandoned & A department optimised alone was free to delay an output the
+next one needed early; pairwise big-M constraints were too weak\\
+\addlinespace
+\textbf{M5} exact 1-minute grid (time step = GCD of all times) & About 43{,}000 variables for day 1 alone;
+nothing better than ``produce nothing'' in two hours & Abandoned: intractable, a result in itself & No
+formulation error -- SCIP must find a long chain of precisely timed events before seeing any profit\\
+\addlinespace
+\textbf{M6/M7} continuous-time sequencing (two reference papers) & 505 variables for day 1, but day 5 found
+only 6{,}120 against 12{,}056 & Abandoned: structural cap. One variant also lies outside the SCIP-only rule
+& One batch per (station, machine) with no revisits; whole upstream batch had to finish before any
+downstream unit; cash checked only as a total\\
+\addlinespace
+\textbf{M9} bucketed variants, \textbf{M12} tail reassignment & Bucket models declared schedules infeasible
+that a real schedule achieves; M12 proved no gain on windows up to 120 operations & Closed with negative
+results & Buckets assumed material arrives only at the start of a period\\
+\addlinespace
+\textbf{M8} slot (GLSP) model & \textbf{12{,}056 proven optimal} (41 minutes, warm-started as recorded for the original run; current run commands are cold) & Parked after
+the decision to drop the clock grid; kept as baseline and as a source of operation sequences
+(``borrowed'') & Flows between slots are continuous: a consumer can be fed by pieces from two slots, each limited by its own elapsed processing time, so a unit need not come whole from one machine. The cash constraint covers the whole horizon only, so its schedules are not guaranteed cash-feasible; on Params-390 its schedule fell to $-2{,}872$ and was repaired by delaying starts, then replay-verified. The real simulator has not been run on it. The stored week result used the stricter setup rule (setup starts with the job); M8's current mode lets setup overlap the material wait and is not run at week scale\\
+\bottomrule
+\end{longtable}
+
+The per-unit model, described next, is the approach carried forward as
+the final deliverable; a light supporting pipeline (drum / sequence / execute / verify / certify) was built
+around it to get usable answers at full plant scale, which the per-unit model alone cannot reach
+(Part~\ref{part:challenges}).
+
+\part{The Supporting Pipeline, in Brief}\label{part:pipeline}
+
+Every earlier model above tried to decide \emph{how much} to make and \emph{how to run it} in one model.
+These are two different questions: \emph{how much} is small and an aggregate model answers it in
+milliseconds; \emph{whether it can actually be run} with cash never negative is a feasibility question a
+simulation answers directly. The pipeline keeps the two separate and adds an independent check, so that the
+per-unit model (Part~\ref{part:perunit}) is free to be exact and precise where it matters, rather than
+forced to scale to the whole plant.
+
+\begin{center}\small
+\begin{tabular}{@{}lL{4.3cm}lrL{2.8cm}@{}}
+\toprule
+Stage & Mechanism & Time-indexed? & Time on plant & Provenance\\
+\midrule
+1 PLAN & aggregate quantity MILP (the ``drum''), about 50 variables & no & $<0.01$ s & self-contained\\
+2 SEQUENCE & pluggable provider: greedy dispatcher, M8, or the per-unit MILP & no & 0.03 s (greedy) & greedy
+self-contained; M8 borrowed; per-unit exact on small cases\\
+3 EXECUTE & cash-pulled discrete-event simulation, no decision variables & clock only & 0.01 s & judges all
+providers alike\\
+4 VERIFY & independent checker sharing no code with the executor & no & $<0.01$ s & independent\\
+5 CERTIFY & executed profit versus the proven ceiling & no & 0.00 s & equal means optimal\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{On the time-index question.} A time-indexed model has solver variables indexed by time period, so
+its size grows with the horizon. No stage above is one, and neither is the per-unit model: Stage~3 is a
+simulator that uses a clock to \emph{evaluate} a finished schedule, the way a stopwatch evaluates a race --
+nothing is ever optimised over time periods.
+
+\textbf{Division of labour.} The drum (Stage~1) answers \emph{how much} and gives a proven ceiling in
+milliseconds by relaxing away sequencing. The dispatcher and executor (Stages~2--3) produce and validate a
+plant-scale schedule fast, but with no optimality guarantee. The per-unit MILP is the precision instrument:
+it is the only tool in this project that can \emph{prove} an answer on genuinely timing- or cash-bound
+cases, which is exactly why it is the methodology taken as the final deliverable, and why
+Part~\ref{part:perunit} covers it in full depth rather than summary.
+
+\textbf{A fast stage time is not a sign the hard problem has been solved.} Stages 1--5 above each take a
+fraction of a second only because none of them does the work the per-unit MILP does. PLAN proves a
+\emph{ceiling} -- the best any schedule could conceivably score -- by relaxing away sequencing and timing
+entirely, the way knowing a factory's raw-material budget tells you its maximum possible revenue without
+saying how to actually run a single machine. SEQUENCE and EXECUTE build and check \emph{one} candidate
+schedule, with no guarantee it is the best one. CERTIFY is purely a comparison: if that candidate's executed
+profit happens to equal PLAN's ceiling, that coincidence proves the candidate was optimal all along; if it
+falls short, all that is known is a bracket (candidate profit, ceiling]. None of the five stages ever
+searches for the best detailed, minute-by-minute schedule -- that search is exactly what the per-unit MILP
+(Part~\ref{part:perunit}) exists to do, which is why that search alone can take hours, or run out of memory,
+while every stage above finishes instantly.
+
+\part{The Per-Unit Model, in Full Depth}\label{part:perunit}
+
+\section{The Idea}
+
+Every physical unit of every station that could ever be produced is given its own object, with its own
+\emph{continuous} start time. There is no clock grid: time is a real number, not a slot index, so the model's
+size depends only on how many units of each station the data could ever require -- never on how many
+minutes the horizon is cut into. The metaphor that makes the machine-sequencing side easy to think about is:
+\textbf{stations are customers, and machines are vehicles}. A machine visits a sequence of production units
+the way a delivery van visits a sequence of customers, and a changeover is the travel time between two
+stops. Because a vehicle cannot be in two places, and because every stop takes strictly positive time, time
+strictly increases along any machine's route -- so, unlike classical vehicle-routing formulations, this
+model needs \emph{no} separate sub-tour-elimination constraints: a cycle would require time to both increase
+and return to where it started, which is impossible.
+
+\begin{center}
+\begin{tikzpicture}[scale=1,
+  unit/.style={circle,draw,minimum size=9mm,inner sep=0pt,font=\small},
+  term/.style={rectangle,draw,minimum size=8mm,inner sep=2pt,font=\scriptsize},
+  >={Stealth[length=2mm]}]
+\node[term] (st) at (0,0) {START};
+\node[unit] (u1) at (2.2,0) {$v_1$};
+\node[unit] (u2) at (4.4,0) {$v_2$};
+\node[unit] (u3) at (6.6,0) {$v_3$};
+\node[term] (en) at (8.8,0) {END};
+\draw[->,dashed] (st) -- node[above,font=\tiny]{$xs$} (u1);
+\draw[->] (u1) -- node[above,font=\tiny]{$x$, setup if diff.\ station} (u2);
+\draw[->] (u2) -- node[above,font=\tiny]{$x$} (u3);
+\draw[->,dashed] (u3) -- node[above,font=\tiny]{$xt$} (en);
+\node[font=\tiny] at (1.1,-0.65) {first use pays setup};
+\node[font=\tiny] at (5.5,-0.65) {time strictly increases along every arc};
+\end{tikzpicture}
+\end{center}
+\emph{Figure 1. One machine's route as a chain of visits: circles are production units, the two squares are
+the fixed start/end of the route, and each arrow is one arc variable ($xs$, $x$, or $xt$).}
+
+Material flows the same way but as a bipartite matching rather than a route: a supply unit (an upstream
+station's output) is matched to the consumer unit it feeds, with the rule that a unit can only be consumed
+after it is finished. Cash is checked at every instant money could change hands, not just at the end.
+
+\section{Objects and Variables}\label{sec:objects}
+
+\begin{center}\small
+\begin{tabular}{@{}L{2.5cm}L{12.8cm}@{}}
+\toprule
+Symbol & Meaning\\
+\midrule
+$(s,j)$ & the $j$-th unit of station $s$ ($j=0,\dots,U_s-1$), interchangeable with every other unit of $s$\\
+$a_{s,j}\in\{0,1\}$ & 1 if this unit is actually produced\\
+$S_{s,j}\ge0$ & its continuous start time; $Z_{s,j}=S_{s,j}+p_s$ its completion\\
+$r_{i,q,c,k}\in\{0,1\}$ & supply unit $q$ of node $i$ is consumed by unit $(c,k)$ (only created where a node
+feeds more than one consumer, or is itself sold)\\
+$sv_{i,q,d}\in\{0,1\}$ & supply unit $q$ of node $i$ is sold as product $d$\\
+$x_{g,u,v}\in\{0,1\}$ & on some machine of group $g$, unit $v$ runs immediately after unit $u$\\
+$xs_{g,v},\,xt_{g,v}\in\{0,1\}$ & $v$ is the first (last) unit on its machine's route\\
+$y,z\in\{0,1\}$ & cash-timing indicators (Section~\ref{sec:cash})\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Opening work in process is modelled as supply units that already exist (available at time 0, no purchase,
+no production unit behind them) -- so the matching machinery below treats WIP and freshly produced units
+uniformly.
+
+\section{Deriving the Model's Size From Data}\label{sec:sizing}
+
+Nothing in this model is guessed. For every station $s$ the unit count $U_s$ is derived in four steps,
+implemented in \code{unit\_bounds()}:
+
+\begin{enumerate}[nosep]
+\item \textbf{Lead time $L_s$} (earliest any unit of $s$ could start): upstream-first, $L_s$ is the latest
+of its inputs' own earliest-available times -- \emph{unless} opening WIP already covers that input's need
+for one unit, in which case that input imposes zero lead, because the first unit of $s$ can consume the WIP
+immediately.
+\item \textbf{Tail time $T_s$} (time still required downstream after a unit of $s$ completes):
+downstream-first, zero for a station that is itself a product source, otherwise the minimum over its
+consumers of their own processing time plus their own tail.
+\item \textbf{A capacity bound}: $U_s$ cannot exceed what $m_g$ machines, running back-to-back inside the
+window $[L_s,\,H-T_s]$, could physically produce.
+\item \textbf{Two consistency passes}: a station cannot out-produce the units its own inputs could ever
+supply, nor out-produce what its consumers plus direct demand could ever absorb. These passes are run three
+times, since tightening one station can tighten its neighbours.
+\end{enumerate}
+
+\begin{center}\footnotesize\begin{verbatim}
+def unit_bounds(inst, H):
+    for s in stations (upstream first):
+        L[s] = max(0, max over inputs i: 0 if WIP[i] covers one unit of s else L[i] + proc[i])
+    for s in stations (downstream first):
+        T[s] = 0 if s is a product source else min over consumers c: proc[c] + T[c]
+    for s in stations:
+        window = H - L[s] - T[s]
+        U[s] = min(machines(s) * floor(window / proc[s]), station_ceiling(s))
+    repeat 3 times:
+        U[s] = min(U[s], floor((U[input]+WIP[input]) / coef))   # cannot out-produce inputs
+        U[s] = min(U[s], sum(coef*U[consumer]) + demand)        # cannot out-produce absorption
+    return stations, U, L, T
+\end{verbatim}\end{center}
+
+On the smallest hand-derived toy case this gives $U=11$, exactly the hand-verified optimum's unit count. On
+the full plant it gives 5{,}643 units in total -- a number that does not change with the horizon $H$ once
+$H$ is large enough for the capacity bound to stop binding (Part~\ref{part:challenges}).
+
+\section{How Many Variables This Produces: Formulas and a Worked Toy}\label{sec:varcount}
+
+Section~\ref{sec:objects} named every symbol; this section says, for each one, exactly how many of them get
+created, and then counts a network small enough to check on paper. Two more symbols are needed first, both
+already used informally in Section~\ref{sec:cash}: $P$ is the set of every unit that directly consumes a raw
+material (a candidate purchase event), and $sv$ doubles as the set of sold supply units, so $|sv|$ denotes how
+many of those there are.
+
+\subsection{Quick reference: every variable, plain English, one example}\label{sec:quickref}
+
+One table, meant to be read top to bottom before anything else in this section. Every example is a real value
+from the toy network and schedule built later on (Figures~2b-2c) -- worth a glance now, and fully derived
+below if more depth is wanted.
+
+\small
+\begin{longtable}{@{}L{2.0cm}L{5.1cm}L{2.9cm}L{5.0cm}@{}}
+\toprule
+Symbol & In plain English & Toy example(s) & What that example means\\
+\midrule\endhead
+$U_s$ & the most units of station $s$ the model will ever consider building & $U_C=5$; $U_F=3$ & every
+station gets exactly one $U_s$ -- six stations in this toy, six ceilings (Figure~2b); C will never need more
+than 5 units, F never more than 3\\
+$a_{s,j}$ & yes/no -- is unit $j$ of station $s$ actually built? & $a_{C,2}=1$; $a_{F,2}=1$ & the 3rd unit of
+C and the 3rd (last) unit of F both get built -- one of 21 existence variables in this toy ($=\sum U_s$, the
+same count as $S$, $xs$ and $xt$)\\
+$S_{s,j}$ & the clock time that unit starts running & $S_{C,2}=8$; $S_{F,0}=20$ & C's 3rd unit starts at
+$t=8$; F's very first unit starts at $t=20$, once D has freed up group 2's machine (Figure~2c)\\
+$x_{g,u,v}$ & on group $g$'s shared machine, unit $v$ runs right after unit $u$ & $x_{g2,(C,0),(C,1)}=1$;
+$x_{g1,(A,4),(B,0)}=1$ & C1 follows C0 on group 2's machine; separately, B0 follows A4 on group 1's machine --
+one of 102 such variables in this toy (43 on group 1, 43 on group 2, 16 on group 3; derived from scratch
+below)\\
+$xs_{g,v}$, $xt_{g,v}$ & unit $v$ is the very first / very last job its machine runs & $xs_{g2,(C,0)}{=}1$,
+$xt_{g2,(D,2)}{=}1$; $xs_{g1,(A,0)}{=}1$, $xt_{g1,(B,2)}{=}1$ & C0 opens and D2 closes group 2's queue; A0
+opens and B2 closes group 1's -- each of the 3 groups has exactly one opener and one closer, out of 21
+possible $xs$ (and 21 possible $xt$)\\
+$r_{i,q,c,k}$ & this exact supply unit of node $i$ is sent to this exact consumer unit & $r_{C,2,F,0}=1$;
+$r_{C,0,E,0}=1$ & C's 3rd unit feeds F's 1st unit, while separately C's 1st unit feeds E's 1st unit -- one of
+25 such variables, all at node C, the only station in this toy with a genuine routing choice\\
+$sv_{i,q,d}$ & this exact supply unit of node $i$ is the one sold as product $d$ & $sv_{E,0,P\_E}=1$;
+$sv_{F,2,P\_F}=1$ & E's 1st unit and F's last unit are both sold -- one of 5 such variables; every unit of E
+and F ends up sold here, since demand exactly equals their unit ceilings\\
+$P$ & every unit that buys a raw material directly -- a possible moment cash leaves & $|P|=8$ & all 5 units of
+A and all 3 of B; there are exactly $|P|=8$ such moments in this toy\\
+$y_{\text{sale},e}$ & yes/no -- has this sale already happened by the time of purchase event $e$? &
+$y_{E_0,(A,3)}=0$ but $y_{E_0,(A,4)}=1$ & E0 finishes at $t=7$: not yet landed by A3's $t=6$ (so the cash
+check at A3, in the table below, does not count it), but already landed by A4's $t=8$ (so it does) -- one of
+$|P|\times|sv|=8\times5=40$ pairs in this toy, each needing its own variable because the solver does not know
+in advance which sales will have landed by which purchase\\
+$z_{p,e}$ & yes/no -- has purchase $p$ already happened by the time of purchase event $e$? &
+$z_{(A,4),(B,0)}=1$ but $z_{(B,2),(A,0)}=0$ & A4's purchase (at $t=8$) has already happened by B0's $t=10$;
+but B2's purchase (at $t=14$) has \emph{not} happened yet by A0's $t=0$ -- one of $|P|^2=64$ pairs; note
+every $z_{p,p}$ on the diagonal is forced to 1, since a purchase has certainly happened by the time of itself\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\subsection{Counting formula for each family}
+
+\begin{center}\small
+\begin{tabular}{@{}L{2.0cm}L{9.4cm}R{1.8cm}@{}}
+\toprule
+Family & Counting formula & Toy value\\
+\midrule
+$a,S,xs,xt$ (each) & $\displaystyle\sum_s U_s$ -- one of each per unit, full stop & 21\\[4pt]
+$x$ & $\displaystyle\sum_{g}\Big[n_g(n_g-1)-\!\!\sum_{s\in g}\!U_s(U_s{-}1)/2\Big]$, where $n_g=\sum_{s\in g}U_s$
+-- every ordered pair of units sharing a machine group, minus the reverse half of same-station pairs
+(already ordered by symmetry breaking) & 102\\[6pt]
+$r$ & $\displaystyle\sum_{i\,\text{routed}}\big(\text{supply units of }i\big)\times\!\!\sum_{c\in\mathrm{cons}(i)}\!\!U_c$
+-- only for a node with more than one consumer (or that is also sold); a single-consumer link costs zero $r$
+variables, handled by direct index matching instead & 25\\[6pt]
+$sv$ & $\displaystyle\sum_{s\,\text{sold}}U_s$ -- one per unit of a station that sources a product & 5\\[4pt]
+$y$ & $|P|\times|sv|$ -- every (purchase event, sale) pair & 40\\[2pt]
+$z$ & $|P|^2$ -- every (purchase event, purchase event) pair, self included & 64\\
+\midrule
+Total & & \textbf{320}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{A hand-verifiable toy: three layers, two stations each}
+
+\begin{center}
+\begin{tikzpicture}[scale=1, st/.style={rectangle,draw,minimum width=20mm,minimum height=9mm,font=\scriptsize},
+  >={Stealth[length=2mm]}]
+\node[st,fill=gray!12]   (A) at (0,4) {A ($U{=}5$)};
+\node[st,fill=gray!12]   (B) at (4,4) {B ($U{=}3$)};
+\node[st,fill=teal!12]   (C) at (0,2) {C ($U{=}5$)};
+\node[st,fill=teal!12]   (D) at (4,2) {D ($U{=}3$)};
+\node[st,fill=purple!10] (E) at (0,0) {E ($U{=}2$)};
+\node[st,fill=purple!10] (F) at (4,0) {F ($U{=}3$)};
+\draw[->,thick]  (A) -- (C);
+\draw[->,thick]  (B) -- (D);
+\draw[->,thick]  (D) -- (F);
+\draw[->,dashed] (C) -- (E);
+\draw[->,dashed] (C) -- (F);
+\draw[->] (E) -- ++(0,-0.9) node[below,font=\tiny]{sell 2/period};
+\draw[->] (F) -- ++(0,-0.9) node[below,font=\tiny]{sell 3/period};
+\node[font=\tiny] at (2,-2.1) {solid = ordered match (no $r$) \quad dashed = routed (needs $r$)};
+\end{tikzpicture}
+\end{center}
+\emph{Figure 2b. Toy network, three layers, two stations each. Only C has two consumers, so C is the only
+source of $r$ variables; every other link is an ordered match and costs nothing extra.}
+
+Unit ceilings are picked backward from demand, exactly as \code{unit\_bounds()} would derive them: sell 2 of
+P\_E and 3 of P\_F, so $U_E=2,\,U_F=3$; C feeds both ($2+3=5=U_C$); D feeds only F ($U_D=3$); A feeds C
+($U_A=5$); B feeds D ($U_B=3$). Machine groups mirror the real plant's pooling: $\{A,B\}$, $\{C,D\}$,
+$\{E,F\}$, one physical machine each.
+
+\textbf{Working $x$ out from scratch, group by group.} An $x$ variable is needed for every \emph{ordered}
+pair of units that could ever share one of that group's machines -- ordered because ``$u$ then $v$'' and
+``$v$ then $u$'' are two different scheduling decisions, and it is machine time, not material, that makes two
+units compete at all. For $n_g$ units sharing a group, every unit paired with every other, in both orders,
+gives $n_g(n_g-1)$ candidate pairs. Not all of them are ever reachable, though: symmetry-breaking already
+forces a station's own units into index order ($a_{s,j}\le a_{s,j-1}$), so for two units of the \emph{same}
+station only the forward order (lower index immediately before higher) is ever a real decision -- the
+backward half of every same-station pair is never chosen, so the model creates no variable for it at all.
+\begin{itemize}[nosep]
+\item Group 1 ($A,B$; $n_1=5+3=8$): all ordered pairs $=8\times7=56$. Subtract the unreachable backward half
+within each station: A contributes $5\times4/2=10$, B contributes $3\times2/2=3$. $56-10-3=\mathbf{43}$.
+\item Group 2 ($C,D$; $n_2=5+3=8$): identical shape, also $\mathbf{43}$.
+\item Group 3 ($E,F$; $n_3=2+3=5$): all ordered pairs $=5\times4=20$. Subtract E's $2\times1/2=1$ and F's
+$3\times2/2=3$. $20-1-3=\mathbf{16}$.
+\end{itemize}
+Total: $43+43+16=\mathbf{102}$ -- matching the formula and the arithmetic below exactly.
+
+\begin{center}\footnotesize\begin{verbatim}
+a, S, xs, xt  = sum(U) = 5+3+5+3+2+3                              = 21 each
+
+x:  group {A:5,B:3}, n=8:  8*7 - (5*4/2 + 3*2/2) = 56 - 13         = 43
+    group {C:5,D:3}, n=8:  same shape                              = 43
+    group {E:2,F:3}, n=5:  5*4 - (2*1/2 + 3*2/2)  = 20 - 4          = 16
+    total x = 43+43+16                                             = 102
+
+r:  only C is routed (two consumers E,F). 5 supply units of C,
+    each can go to 2 units of E or 3 units of F -> 5*(2+3)          = 25
+
+sv: U_E + U_F = 2+3                                                 = 5
+
+P (raw-consuming units) = U_A + U_B = 5+3                           = 8
+z = |P|^2 = 8*8                                                     = 64
+y = |P| * |sv| = 8*5                                                = 40
+
+grand total = 21*4 + 102 + 25 + 5 + 40 + 64                        = 320
+\end{verbatim}\end{center}
+
+Every number above is countable by hand in under a minute -- that is the point of keeping the toy this small.
+Note the asymmetry the formulas already predict: A$\to$C, B$\to$D and D$\to$F are each a single-consumer link
+and create zero extra decision variables; the entire $r$ cost of this toy (25 variables) comes from the one
+node, C, that has to make a real routing choice.
+
+\subsection{What these variables look like once the solver sets them}\label{sec:instantiation}
+
+Formulas and counts explain \emph{how many} variables exist; this part fixes one feasible schedule for the
+toy network and shows \emph{what a single variable setting actually means} -- the same way every variable in
+the real 12-million-variable build means something, just multiplied up by scale.
+
+Give the toy some timing and money data, in the same units the real model uses:
+
+\begin{center}\footnotesize
+$\mathrm{proc}_A=\mathrm{proc}_B=2$,\ \ $\mathrm{proc}_C=\mathrm{proc}_D=3$,\ \ $\mathrm{proc}_E=\mathrm{proc}_F=2$
+\qquad $\mathrm{cost}_A=10,\ \mathrm{cost}_B=15$
+\qquad $\mathrm{price}_{P\_E}=50,\ \mathrm{price}_{P\_F}=40$
+\qquad opening cash $=50$
+\end{center}
+
+Sequencing each machine group by material readiness (processing all of C before any of D on group 2 --
+\emph{one} feasible schedule, not claimed to be profit-optimal) gives:
+
+\begin{center}
+\begin{tikzpicture}[font=\tiny]
+\draw[->] (-0.3,0) -- (11.6,0) node[right,font=\tiny]{time};
+\foreach \t in {0,5,10,15,20,25} {
+  \draw (\t*0.4,0.05) -- (\t*0.4,-0.05);
+  \node[below,font=\tiny] at (\t*0.4,-0.3) {\t};
+}
+\node[anchor=east,font=\scriptsize] at (-0.4,3.6) {Group 1};
+\node[anchor=east,font=\scriptsize] at (-0.4,2.2) {Group 2};
+\node[anchor=east,font=\scriptsize] at (-0.4,0.8) {Group 3};
+\foreach \x/\w/\lab in {0/0.8/A0,0.8/0.8/A1,1.6/0.8/A2,2.4/0.8/A3,3.2/0.8/A4,4.0/0.8/B0,4.8/0.8/B1,5.6/0.8/B2}
+  {\draw[fill=gray!15] (\x,3.2) rectangle ++(\w,0.8) node[midway]{\lab};}
+\foreach \x/\w/\lab in {0.8/1.2/C0,2.0/1.2/C1,3.2/1.2/C2,4.4/1.2/C3,5.6/1.2/C4,6.8/1.2/D0,8.0/1.2/D1,9.2/1.2/D2}
+  {\draw[fill=teal!15] (\x,1.8) rectangle ++(\w,0.8) node[midway]{\lab};}
+\foreach \x/\w/\lab in {2.0/0.8/E0,3.2/0.8/E1,8.0/0.8/F0,9.2/0.8/F1,10.4/0.8/F2}
+  {\draw[fill=purple!10] (\x,0.4) rectangle ++(\w,0.8) node[midway]{\lab};}
+\end{tikzpicture}
+\end{center}
+\emph{Figure 2c. One feasible schedule for the toy, all three machine groups. Each box is one unit; its left
+edge is that unit's $S_{s,j}$, its width is $\mathrm{proc}_s$.}
+
+Reading straight off this picture:
+
+\begin{center}\small
+\begin{tabular}{@{}L{3.1cm}L{10.3cm}@{}}
+\toprule
+Instantiated value & What it means, concretely\\
+\midrule
+$U_C=5$ & C's ceiling: the model only ever creates variables for 5 units of C, indices $0..4$ -- a would-be
+6th unit of C has no variables at all, because the data already proved the plant could never need it\\
+$a_{C,2}=1$ & the 3rd unit of C (index 2, box ``C2'' above) is actually produced in this schedule\\
+$S_{C,2}=8$ & that same unit starts at $t=8$ and finishes at $8+3=11$\\
+$x_{g2,(C,0),(C,1)}=1$ & on group 2's one shared machine, unit C1 is scheduled to run immediately after C0,
+with nothing else of group 2 in between\\
+$xs_{g2,(C,0)}=1,\ xt_{g2,(D,2)}=1$ & C0 is the first job the group-2 machine ever runs; D2 is the last\\
+$r_{C,2,F,0}=1$ & C's 3rd supply unit (C2) is the one routed to feed F's 1st unit (F0) -- a genuine choice,
+since C2 could instead have fed E\\
+$sv_{E,0,P\_E}=1$ & E's 1st unit (E0) is the one sold as product P\_E\\
+$y_{E_1,(B,0)}=1$ & by the time purchase event $(B,0)$ happens ($t{=}10$), the sale of E1 (finishes $t{=}10$)
+has already completed, so its revenue is already in hand\\
+$z_{(A,4),(B,0)}=1$ & by that same moment, the purchase behind A4 (made at $t{=}8$) has already happened, so
+its cost has already left the account\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Every purchase event in $P$ gets its own running cash check (Section~\ref{sec:cash}). Walking all eight for
+this schedule:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Event $e$ & $t$ & Purchases so far & Sales so far & Cash $=50+\text{sales}-\text{purchases}$\\
+\midrule
+A0 & 0  & 10 & 0   & 40\\
+A1 & 2  & 20 & 0   & 30\\
+A2 & 4  & 30 & 0   & 20\\
+A3 & 6  & 40 & 0   & \textbf{10}\\
+A4 & 8  & 50 & 50  & 50\\
+B0 & 10 & 65 & 100 & 85\\
+B1 & 12 & 80 & 100 & 70\\
+B2 & 14 & 95 & 100 & 55\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The tightest point is $e=A3$ at $t=6$: cash sits at 10, right before the first sale (E0, finishing at $t=7$)
+arrives. That is exactly why the model checks cash at \emph{every} purchase event instead of only at the end
+-- opening cash below 40 would have made this particular schedule infeasible, even though the final cash
+position (175, once every sale has landed) is comfortably positive. The solver only ever sees this as eight
+linear inequalities; the schedule above is what satisfying all eight of them actually buys you.
+
+\subsection{Checking the formulas against the real build}
+
+The same two formulas were checked directly against the 25 November 2026 build-only run at $H=1440$ (pruned
+arcs): $a=xs=xt=S=5{,}643$, $x=7{,}296{,}770$, $z=3{,}579{,}664$, $r=773{,}901$, $y=739{,}772$,
+$sv=391$, for 12{,}413{,}070 variables in total. At full demand, $|P|=1{,}892$ (every unit that consumes a raw
+material directly: B $236{\times}18$, C $212{\times}15$, D $427{\times}12$, E $413{\times}5$, F $317{\times}15$,
+G $287{\times}16$), and $|sv|=391$ is exactly the printed count.
+
+\[
+z = |P|^2 = 1892\times1892 = 1892\times1900 - 1892\times8 = 3{,}594{,}800-15{,}136 = \mathbf{3{,}579{,}664}
+\]
+\[
+y = |P|\times|sv| = 1892\times391 = 1892\times400-1892\times9 = 756{,}800-17{,}028 = \mathbf{739{,}772}
+\]
+
+Both match the printed output exactly. For $x$, the individual per-station $U_s$ at full scale are not
+reproduced in this report, only the five machine-group totals (391, 1{,}148, 553, 1{,}605, 1{,}946, summing to
+the 5{,}643 units above); those alone give an upper bound
+$\sum_g n_g(n_g-1)=8{,}133{,}892$, which the real $x=7{,}296{,}770$ sits sensibly below, by roughly the
+same-station-pair subtraction the toy's formula also makes. That is a plausibility check, not an exact
+re-derivation -- an honest gap, not a discrepancy.
+
+\section{Constraint-by-Constraint Walkthrough}\label{sec:constraints}
+
+Every block below states, in order: \emph{what it stops from happening}, the governing inequality, and the
+actual code that builds it (lightly trimmed of bookkeeping, never of logic).
+
+\subsection{Unit existence and time ordering (symmetry breaking)}
+
+Units of the same station are physically interchangeable, so nothing should distinguish ``unit \#3'' from
+``unit \#5'' except that the model is required to fill them in index order. Without this, the solver would
+waste enormous effort exploring symmetric relabellings of the same schedule.
+
+\[
+a_{s,j}\le a_{s,j-1}, \qquad S_{s,j}\ge S_{s,j-1}
+\]
+
+\begin{center}\footnotesize\begin{verbatim}
+for s in stations:
+    for j in range(U[s]):
+        a[s,j] = binary variable                # does this unit get built at all?
+        S[s,j] = continuous, 0 <= S[s,j] <= H - T[s] - proc[s]
+        add: S[s,j] >= L[s] * a[s,j]             # cannot start before lead time
+        if j > 0:
+            add: a[s,j] <= a[s,j-1]              # fill the queue in order: no gaps
+            add: S[s,j] >= S[s,j-1]               # non-decreasing start-time order
+\end{verbatim}\end{center}
+
+\emph{Figure 2} below shows why this matters together with the next constraint.
+
+\subsection{Valid start window}
+
+Every unit's start variable already carries, at creation, the tightest unconditional bound the data can
+give: it cannot start before the station's lead time (and only then if it exists), and its own upper bound
+is set so it can never be scheduled so late that it would miss the horizon once its own processing and the
+downstream tail are accounted for. This single line, reused everywhere else in the model (pruning included),
+is
+\[
+L_s\,a_{s,j}\ \le\ S_{s,j}\ \le\ H - T_s - p_s.
+\]
+
+\subsection{The M-cut valid inequality (machine pooling capacity)}\label{sec:mcut}
+
+Among any $m_g+1$ queued units of one station, two must share a physical machine (pigeonhole principle), so
+unit $j$ cannot start before unit $j-m_g$ has finished -- \emph{if} unit $j$ exists at all (the big-$M$ term
+makes the constraint vacuous otherwise).
+
+\[
+S_{s,j}\ \ge\ S_{s,j-m_g} + p_s - H(1-a_{s,j}), \qquad j\ge m_g
+\]
+
+\begin{center}\footnotesize\begin{verbatim}
+if mcut:
+    for s in stations:
+        Mg = machines_in_group(s)
+        for j in range(Mg, U[s]):
+            add: S[s,j] >= S[s,j-Mg] + proc[s] - H*(1 - a[s,j])
+\end{verbatim}\end{center}
+
+\begin{center}
+\begin{tikzpicture}[scale=1,
+  unit/.style={circle,draw,minimum size=8mm,inner sep=0pt,font=\footnotesize},
+  >={Stealth[length=2mm]}]
+\foreach \i/\lab in {0/0,1/1,2/2,3/3,4/4,5/5}
+  \node[unit] (u\i) at (\i*1.8,-0.6) {$j{=}\lab$};
+\draw[->] (u0) -- (u1); \draw[->] (u1) -- (u2);
+\draw[->] (u2) -- (u3); \draw[->] (u3) -- (u4); \draw[->] (u4) -- (u5);
+\draw[decorate,decoration={brace,amplitude=4pt}] (-0.5,0.2) -- (4.3,0.2)
+   node[midway,above=2pt,font=\tiny] {$M_g{=}3$ machines: units 0,1,2 start together};
+\draw[->,thick,red] (u0) to[bend right=25] node[below,font=\tiny,text=red]
+   {$S_3 \ge S_0+p_s$} (u3);
+\node[font=\tiny] at (4.0,-2.1) {unit 3 must wait for unit 0 to free a machine};
+\end{tikzpicture}
+\end{center}
+\emph{Figure 2. The M-cut valid inequality: with $M_g=3$ machines, the 4th-queued unit cannot start before
+the 1st has finished.}
+
+\textbf{A bound derived from this, applied as a variable lower bound on $S$ and used to fix units that cannot exist:} applying the M-cut
+chain repeatedly down to its base case gives a tighter, position-aware earliest-start bound,
+\[
+\mathrm{ready}(s,j) = L_s + \left\lfloor j/m_g\right\rfloor p_s \ \le\ S_{s,j}\quad\text{whenever } a_{s,j}=1.
+\]
+\emph{Why this is sound:} the chain $j,\,j-m_g,\,j-2m_g,\dots$ is non-vacuous at every step because
+existence is nested \emph{downward} -- the symmetry-breaking rule above means $a_{s,j}=1$ forces every
+earlier unit of the same station to exist too, so no link in the chain is ever relaxed away.
+\emph{Why the mirror (latest-finish) version is not safe:} existence is \emph{not} nested upward --
+$a_{s,k}=1$ does not imply $a_{s,k+m_g}=1$ -- so a backward chain built the same way would silently assume
+later units exist when they might not. Only the forward direction is used. The readiness floor is the maximum of four terms: $L_s$, this chain, the first-unit setup and material.
+
+\begin{center}\footnotesize\begin{verbatim}
+ready = {}
+for s in stations:
+    Mg, proc = machines_in_group(s), proc_time(s)
+    for j in range(U[s]):
+        ready[s,j] = L[s] + (j // Mg) * proc if mcut else L[s]
+\end{verbatim}\end{center}
+
+\textbf{Worked with 2 machines instead of 3.} Group~1 (row~2) has $m_g=2$ machines; take station G2, where
+$\mathrm{proc}_{G2}=2$. Two units can always run at once, so $\mathrm{ready}(G2,j)=L_{G2}+\lfloor
+j/2\rfloor\times2$: units $j=0$ and $j=1$ are both ready the instant the station's lead time is reached (one
+on each machine), units $j=2$ and $j=3$ must wait one full 2-minute cycle ($\lfloor2/2\rfloor=\lfloor
+3/2\rfloor=1$), units $j=4$ and $j=5$ a second cycle, and so on -- throughput comes in pairs instead of one
+unit at a time. With only 1 machine the same station would instead need $j$ full cycles before unit $j$
+could start; adding the second machine roughly halves how long the queue takes to drain.
+
+\subsection{Material matching -- ordered (single-consumer nodes)}
+
+A node with exactly one consuming station and no direct sale needs no routing \emph{decision} at all: both
+its supply units and the consumer units are forced into start-time order by the symmetry-breaking rule
+above, so matching the $k$-th consumer unit to the next \code{coef} supply units in index order is without
+loss of generality (an exchange argument: if the optimiser ever preferred a crossing match, swapping back to
+sorted order costs nothing and loses nothing). This is a free simplification, not an approximation.
+
+\begin{center}
+\begin{tikzpicture}[scale=1, unit/.style={circle,draw,minimum size=7mm,font=\scriptsize},>={Stealth[length=2mm]}]
+\node[font=\tiny,anchor=east] at (-0.3,1)   {supply queue};
+\node[font=\tiny,anchor=east] at (-0.3,-0.2){consumer (coef{=}2)};
+\foreach \i/\x in {0/0.2,1/1.7,2/3.2,3/4.7} \node[unit] (s\i) at (\x,1) {$q_{\i}$};
+\foreach \i/\x in {0/0.95,1/3.95} \node[unit] (c\i) at (\x,-0.2) {$k{=}\i$};
+\draw[->] (s0) -- (c0); \draw[->] (s1) -- (c0);
+\draw[->] (s2) -- (c1); \draw[->] (s3) -- (c1);
+\end{tikzpicture}
+\end{center}
+\emph{Figure 3. Ordered (``zipper'') matching: no crossing lines are ever needed, so no binary variable is
+spent deciding the match.}
+
+\begin{center}\footnotesize\begin{verbatim}
+for c in stations:
+    for k in range(U[c]):
+        for i, coef in inputs(c):
+            if i in ordered_nodes:                         # single consumer, no routing choice
+                for t in range(coef):
+                    idx = k*coef + t
+                    if idx >= len(supply[i]):
+                        add: a[c,k] == 0                    # not enough supply ever exists
+                    else:
+                        q = supply[i][idx]
+                        add: a[c,k] <= q.exists
+                        add: finish(q) <= S[c,k] + H*(1 - a[c,k])   # input ready before start
+\end{verbatim}\end{center}
+
+\subsection{Material matching -- routed (shared or sold nodes)}
+
+A node that feeds several consumers, or is itself sold, has a genuine routing decision: which supply unit
+goes where is an optimisation choice (e.g. E6 feeds five different downstream stations, and which batch goes
+to the higher-priced product matters for profit). Binary $r_{i,q,c,k}$ decides this; $sv_{i,q,d}$ decides a
+direct sale.
+
+\[
+\sum_{q} r_{i,q,c,k} = \mathrm{coef}\cdot a_{c,k}, \qquad
+\sum(\text{every use of }q)\le q.\mathrm{exists}, \qquad
+r=1 \Rightarrow Z_q \le S_{c,k}
+\]
+
+\begin{center}
+\begin{tikzpicture}[scale=1, unit/.style={circle,draw,minimum size=8mm,font=\footnotesize},
+  dest/.style={rectangle,draw,minimum size=7mm,font=\scriptsize},>={Stealth[length=2mm]}]
+\node[unit] (q) at (0,0) {$q$ of E6};
+\node[dest] (b9) at (3,1.3) {B9};
+\node[dest] (d9) at (3,0.4) {D9};
+\node[dest] (f9) at (3,-0.4) {F9};
+\node[dest] (h9) at (3,-1.3) {H9};
+\draw[->,thick] (q) -- (b9);
+\draw[->,dashed,gray] (q) -- (d9);
+\draw[->,dashed,gray] (q) -- (f9);
+\draw[->,dashed,gray] (q) -- (h9);
+\node[font=\tiny] at (5.3,1.3) {one is chosen ($r{=}1$)};
+\node[font=\tiny] at (5.6,-1.3) {rest stay candidates ($r{=}0$)};
+\end{tikzpicture}
+\end{center}
+\emph{Figure 4. Material routing as a fan-out choice: the optimiser picks which downstream station each
+supply unit serves.}
+
+\begin{center}\footnotesize\begin{verbatim}
+for i in stations (not ordered_nodes):
+    for qi, q in enumerate(supply[i]):
+        q_ready = 0 if q.wip else ready[q.key] + proc(q.key station)
+        for c, coef in consumers(i):
+            if prune_arcs and q_ready > latest_start[c] + eps:
+                continue                                    # exact elimination, Part V
+            for k in range(U[c]):
+                r[i,qi,c,k] = binary variable
+                if not q.wip:
+                    add: finish(q) <= S[c,k] + H*(1 - r[i,qi,c,k])
+        for d in products sourced at i:
+            sv[i,qi,d] = binary variable
+        add: sum(every r and sv using this q) <= q.exists    # used at most once
+
+for c in stations:
+    for k in range(U[c]):
+        for i, coef in inputs(c) if i not in ordered_nodes:
+            add: sum(r[i,qi,c,k] for qi that exist) == coef * a[c,k]
+\end{verbatim}\end{center}
+
+\subsection{Demand cap}
+
+\[
+\sum_{i,q} sv_{i,q,d} \ \le\ \mathrm{demand}_d \qquad \forall d
+\]
+\begin{center}\footnotesize\begin{verbatim}
+for d in products:
+    add: sum(sv[i,qi,d] for every supply unit qi that could feed d) <= demand[d]
+\end{verbatim}\end{center}
+
+\subsection{Machines as vehicles: sequencing arcs}
+
+\[
+S_v \ge S_u + p_u + \tau_{uv} - H(1-x_{g,u,v}), \qquad
+xs_{g,v}+\!\sum_u x_{g,u,v} = a_v, \qquad
+xt_{g,v}+\!\sum_w x_{g,v,w} = a_v
+\]
+
+\begin{center}\footnotesize\begin{verbatim}
+for g, ops in machine_groups:
+    Mg = machines in g
+    for v in ops:
+        xs[g,v], xt[g,v] = binary variables           # v starts / ends a machine's route
+        if setup(v.station) > 0:
+            add: S[v] >= setup(v.station) - H*(1 - xs[g,v])    # first use pays its setup
+    for u in ops:
+        for v in ops, u != v:
+            setup = 0 if same station else setup(v.station)
+            if prune_arcs and u cannot possibly reach v in time:   # exact elimination, Part V
+                continue
+            x[g,u,v] = binary variable
+            add: S[v] - S[u] - proc(u) - setup >= -H*(1 - x[g,u,v])
+    add: sum(xs[g,v] for v in ops) <= Mg                      # at most Mg machine routes
+    for v in ops:
+        add: xs[g,v] + sum(x[g,u,v] for valid u) == a[v]      # one arrival, if v exists
+        add: xt[g,v] + sum(x[g,v,w] for valid w) == a[v]      # one departure
+\end{verbatim}\end{center}
+
+Time strictly increasing along every arc is what removes the need for sub-tour elimination: a cycle would
+require $S_v > S_v$, impossible.
+
+\subsection{Cash, checked at every instant money could change hands}\label{sec:cash}
+
+Cash only falls at purchases and only rises at sales; raw material is bought just-in-time, at the instant
+the unit that needs it starts. For \emph{every} purchase event $e$ that could ever happen, the running cash
+position -- sales completed by then, minus purchases made by then, plus opening cash -- must be
+non-negative. Two binary indicator families linearise ``completed/made by the time of event $e$'':
+
+\[
+I_0+\sum_{\text{sales}}\pi\, y_{\cdot,e}-\sum_{\text{purchases}}\kappa\, z_{\cdot,e}\ \ge\ -M_c(1-a_e)
+\qquad\forall e, \qquad
+I_0+\text{revenue}-\text{purchases}-F(H)\ \ge\ 0
+\]
+
+\begin{center}\footnotesize\begin{verbatim}
+cost_of[s] = cost of the raw material a unit of s consumes directly (0 if s buys nothing)
+P = every (s,j) that could ever be a purchase event
+purchases = sum(cost_of[s] * a[s,j] for (s,j) in P)
+sales     = sum(price[d] * sv[i,qi,d])
+Mc = max(0, total_possible_purchases - opening_cash)     # smallest safe big-M
+
+for e in P (only if opening cash cannot already cover every possible purchase):
+    for each sale (price, unit q feeding product d):
+        y = binary; add: y <= sv_variable                   # counts only if the sale happens at all
+        add: finish(q) <= S[e] + H*(1 - y)                  # y can be 1 only if completed by S[e]
+    for each purchase p in P:
+        z = binary; add: S[p]-S[e]+H*z+H*(1-a[p]) >= DELTA   # z=1 if p made by S[e]
+    add: opening_cash + sum(price*y) - sum(cost_of[p]*z) >= -Mc*(1 - a[e])
+
+add: opening_cash + sales_total - purchases_total - fixed_expense >= 0     # final check
+\end{verbatim}\end{center}
+
+\begin{center}
+\begin{tikzpicture}[scale=1, >={Stealth[length=2mm]}]
+\draw[->] (0,0) -- (10,0) node[right,font=\tiny] {time};
+\node[circle,draw,fill=green!20,minimum size=6mm,font=\tiny] (s1) at (2,0.6) {sale};
+\node[circle,draw,fill=green!20,minimum size=6mm,font=\tiny] (s2) at (6,0.6) {sale};
+\node[rectangle,draw,fill=red!15,minimum size=6mm,font=\tiny] (p1) at (1,-0.6) {buy};
+\node[rectangle,draw,fill=red!15,minimum size=6mm,font=\tiny] (p2) at (4,-0.6) {buy};
+\node[rectangle,draw,fill=red!15,minimum size=6mm,font=\tiny] (p3) at (8,-0.6) {buy};
+\draw[dashed] (s1) -- (2,0); \draw[dashed] (s2) -- (6,0);
+\draw[dashed] (p1) -- (1,0); \draw[dashed] (p2) -- (4,0); \draw[dashed] (p3) -- (8,0);
+\node[font=\tiny] at (8,0.8) {cash must stay $\ge0$ at every square};
+\end{tikzpicture}
+\end{center}
+\emph{Figure 5. Cash is checked at every purchase event along the timeline, not just once at the end.}
+
+\subsection{Valid group-capacity cut}
+
+A tightening cut, redundant in the LP sense with the per-unit arc constraints but cheap and useful: all
+processing inside a machine group must fit within the group's own time window.
+
+\begin{center}\footnotesize\begin{verbatim}
+for g, ops in machine_groups:
+    t1 = min(L[s] for s in g's stations)          # earliest any unit in the group could start
+    t2 = max(H - T[s] for s in g's stations)      # latest any unit in the group must finish by
+    add: sum(proc[s] * a[s,j] for every unit in g) <= machines_in_group(g) * (t2 - t1)
+\end{verbatim}\end{center}
+
+\subsection{Objective}
+
+\[
+\max\quad \sum_d \pi_d\sum_{i,q} sv_{i,q,d} \;-\; \sum_{s,j}\kappa_s\,a_{s,j} \;-\; F(H)
+\]
+Revenue minus raw-material purchases minus the fixed expense -- exactly the cash-basis profit the simulator
+itself reports.
+
+\section{Extraction and Independent Verification}
+
+Once SCIP returns a solution, a separate routine (sharing no formulas with the model above) re-derives
+machine sequences from the arc variables, re-checks every setup and ordering rule, re-checks that every
+input is produced before it is consumed, replays cash as a sorted event list (sales first on ties), and
+compares the replayed profit against the solver's own objective value.
+
+\begin{center}\footnotesize\begin{verbatim}
+follow each machine's route from its xs=1 start, through x=1 arcs, to its xt=1 end
+check: consecutive units respect setup/processing gaps; every unit on a route
+       actually exists (a=1); every existing unit is on exactly one route
+check: for every existing consumer unit, its matched inputs (ordered or routed)
+       exist and finish before it starts
+replay: sort all sale/purchase events by time (sales first on ties); track
+        running cash; flag any negative cash; flag sales over demand
+check: replayed profit == solver's objective value (to 1e-4)
+\end{verbatim}\end{center}
+
+This independent check is what every result in Part~\ref{part:results} has passed before being reported.
+
+\part{Challenges and Improvements: From a Base Per-Unit Model to Today}\label{part:challenges}
+
+This part records \emph{how} the per-unit model above was arrived at -- starting from a
+correct-but-slow base version, and the concrete, provable improvements made since, including an
+idea we looked at seriously and chose \emph{not} to build. Every improvement below obeys one rule
+throughout: nothing is ever removed or weakened unless it is \emph{provable from data already in the model}
+that no feasible or optimal schedule could ever need it. That is the standard of an exact reduction, not an
+approximation, and it is the standard every change below was held to.
+
+\section{The Base Model: One Arc Copy per Physical Machine}
+
+The base version of the machine-sequencing side gave every physical machine its own private copy of
+the arc variables: for a group with $m_g$ machines, that is $m_g$ complete copies of $x_{g,mi,u,v}$. This is
+still in the code today, reachable with \code{pooled=False}, kept only for A/B validation:
+
+\begin{center}\footnotesize\begin{verbatim}
+copies = list(range(M))                       # one copy of the arc set PER PHYSICAL MACHINE
+for mi in copies:
+    for u in ops:
+        for v in ops:
+            x[g,mi,u,v] = binary variable      # a full private arc set, repeated M times
+    add: sum(xs[g,mi,v] for v in ops) <= 1     # this machine starts at most one route
+    for v in ops:                              # flow conservation PER MACHINE
+        add: xs[g,mi,v] + sum(x[g,mi,u,v]) == xt[g,mi,v] + sum(x[g,mi,v,w])
+for mi in range(M-1):
+    add: load[g,mi] >= load[g,mi+1]            # identical machines: busy-time tie-break order
+\end{verbatim}\end{center}
+
+\textbf{The problem.} The $m_g$ physical machines in one group are interchangeable -- nothing in the data
+distinguishes ``machine 0'' from ``machine 1''. So the $m_g$ private copies of the arc set are pure
+\emph{symmetry}: the same physical schedule can be represented in $m_g!$ equivalent ways (which machine is
+labelled which), and the solver has no way to know this without being told. A row-order tie-break
+(\code{load[mi] >= load[mi+1]}) was added to cut some of this, but it only ranks machines by \emph{total}
+busy time -- it does not remove the arc duplication itself.
+
+\section{Improvement 1: Pooled Arcs}
+
+\textbf{The idea.} Use \emph{one} arc set per machine \emph{group}, not per machine, and let the model pick
+up to $m_g$ route starts within it. Because in-degree equals out-degree equals $a_v$ for every unit, and
+time strictly increases along any arc (so no cycles are possible), the arcs necessarily decompose into at
+most $m_g$ separate machine routes -- the same set of feasible schedules, at roughly $1/m_g$ the arc
+variables.
+
+\begin{center}\footnotesize\begin{verbatim}
+copies = [0]                                   # ONE shared arc set per group, not per machine
+for v in ops:
+    xs[g,0,v], xt[g,0,v] = binary variables
+for u in ops:
+    for v in ops:
+        x[g,0,u,v] = binary variable           # a single shared arc set
+add: sum(xs[g,0,v] for v in ops) <= M           # at most M route starts chosen from the shared pool
+\end{verbatim}\end{center}
+
+\begin{center}
+\begin{tikzpicture}[unit/.style={circle,draw,minimum size=6mm,font=\tiny},>={Stealth[length=1.6mm]}]
+\node[font=\scriptsize,anchor=west] at (0,3.0) {\textbf{Before (base model)}};
+\foreach \r/\y in {0/2.2,1/1.4,2/0.6} {
+  \foreach \i in {0,1,2} \node[unit] (b\r\i) at (\i*1.1,\y) {};
+  \draw[->] (b\r0) -- (b\r1); \draw[->] (b\r1) -- (b\r2);
+  \node[font=\tiny,anchor=west] at (4.1,\y) {machine \r's own copy};
+}
+\node[font=\scriptsize,anchor=west] at (0,-0.4) {\textbf{After (pooled)}};
+\foreach \i in {0,1,2} \node[unit] (p\i) at (\i*1.1,-1.2) {};
+\draw[->] (p0) -- (p1); \draw[->] (p1) -- (p2);
+\node[font=\tiny,anchor=west] at (4.1,-1.2) {one shared set, $\le M$ route starts};
+\end{tikzpicture}
+\end{center}
+\emph{Figure 6. Pooling: three private arc-set copies collapse into one shared set with a route-count cap.}
+
+\textbf{The catch.} A first pooled version was built and it was \emph{smaller but eight times slower}
+(130\,s against 15\,s on the LR1 toy case), because pooling the arcs alone throws away structure the LP
+relaxation had been quietly using: with per-machine copies, the relaxation could reason about each machine's
+own load separately; with one shared pool, that reasoning collapses and the bound gets looser before it gets
+smaller.
+
+\section{Improvement 2: The M-Cut Valid Inequality}
+
+The fix is the valid inequality already given in full in Section~\ref{sec:mcut}: among any $m_g+1$ queued
+units of one station, two must share a machine, so unit $j$ cannot start before unit $j-m_g$ finishes. Adding
+this one inequality repairs the relaxation pooling had weakened, \emph{without} reintroducing the per-machine
+arc copies. With it, pooled and original (per-machine) models give \emph{identical optima} on every case
+tested, at the speed shown below.
+
+\begin{center}\small
+\begin{tabular}{@{}L{3.6cm}L{3.3cm}L{3.2cm}L{3.2cm}@{}}
+\toprule
+Case & Result with pooled arcs \& M-cut & Old $\to$ new time & Note\\
+\midrule
+LR8 diamond (cash 40) & 540, matches & 235\,s $\to$ 31\,s & \\
+LR5 coefficient & 990, matches & 305\,s $\to$ 24\,s & \\
+LR1 (H=57) & 800, matches & 15\,s $\to$ 17\,s & 130\,s without the M-cut\\
+LR4 fan-out & 450, matches & 3.8\,s $\to$ 1.1\,s & \\
+LR2, LR6, LR7, LR8 (ample), LR9, LR10, LR11 & all match & similar or faster & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{What this one improvement bought on the real plant.}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Group & Machines & Units & Arcs, per machine (base) & Arcs, pooled + M-cut\\
+\midrule
+0 & 3 & 391 & 0.42 M & 0.14 M\\
+1 & 2 & 1{,}148 & 2.28 M & 1.14 M\\
+2 & 3 & 553 & 0.80 M & 0.27 M\\
+3 & 3 & 1{,}605 & 6.89 M & 2.30 M\\
+4 & 3 & 1{,}946 & 10.36 M & 3.45 M\\
+\textbf{Total} & & 5{,}643 & \textbf{20.7 M} & \textbf{7.3 M}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A roughly 2.8$\times$ reduction in the single largest variable family in the model, at identical optima --
+the single highest-leverage improvement made to the per-unit model.
+
+\section{Looking for More: The Redundancy Review}\label{sec:review}
+
+With the per-unit model proven correct and already improved once, the next question was direct: \emph{is
+the remaining size a formulation inefficiency, or an intrinsic property of the problem?} Before trusting
+that it was intrinsic, we instrumented the model-building code to report a variable count by family
+immediately after construction, and checked the plant's own structure directly from data rather than
+assuming.
+
+\begin{center}\small
+\begin{tabular}{@{}L{5.4cm}rr@{}}
+\toprule
+Variable family & Count (at $H{=}120$) & Share of model\\
+\midrule
+Machine-sequencing arcs ($x$) & 1{,}033{,}544 & \textbf{89.5\%}\\
+Material routing ($r$) & 112{,}351 & 9.7\%\\
+Unit existence and start time ($a$, $S$) & 4{,}370 & 0.4\%\\
+Machine route endpoints ($xs$, $xt$) & 4{,}370 & 0.4\%\\
+Sales ($sv$) & 221 & $<0.1$\%\\
+\midrule
+\textbf{Total} & \textbf{1{,}154{,}856} & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Any reduction that is to matter must target the 89.5\% machine-arc block; a reduction confined to the other
+three families can affect at most 10.5\% of the model by construction. Two small instrumentation gaps
+were closed while measuring this (a model-size print statement unreachable under
+\code{--build-only}, and a peak-memory report unavailable on non-POSIX systems) -- neither affects
+any result.
+
+\textbf{Checking whether a window-based reduction could even work.} A machine-sequencing arc can be ruled
+out in advance only when the two units it connects occupy provably disjoint feasible windows. We checked
+this directly:
+
+\begin{center}\small
+\begin{tabular}{@{}clrrL{6.8cm}@{}}
+\toprule
+Group & Machines & Stations & Distinct proc.\ times (min) & Stations (proc.\ min)\\
+\midrule
+0 & 3 & 8 & 2, 3, 4, 5, 30, 35, 42 & A9(3), B9(35), C9(4), D9(30), E9(5), F9(42), G9(2), H9(30)\\
+1 & 2 & 4 & 1, 2, 3            & B2(2), C2(3), E2(1), G2(2)\\
+2 & 3 & 4 & 3, 4, 7, 10         & A6(10), C6(3), E6(7), G6(4)\\
+3 & 3 & 5 & 1, 2, 3             & B1(2), C1(2), D1(1), E1(1), F1(3)\\
+4 & 3 & 6 & 2, 3                & B3(2), C3(3), D3(2), E3(2), F3(2), G3(2)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Every group is internally heterogeneous in processing time -- which is exactly \emph{why} exact
+continuous-time sequencing needs arc variables at all (if every station in a group ran at the same speed,
+sequencing would collapse to pure position-ordering, already captured by the M-cut). But every group is also
+a single \emph{process stage} shared by all the plant's product lines, so stations within one group sit at
+almost the same position in the bill of materials and end up with nearly identical $[L_s,\,H-T_s]$ windows.
+This second fact is what determines whether window-based pruning finds anything, and it is the reason the
+first attempt below finds nothing.
+
+\section{Three Exact Pruning Attempts, in the Order Tried}\label{sec:pruning}
+
+All three obey the rule stated at the top of this part: a variable is omitted only when it is provable, from
+data already in the model, that no feasible schedule could ever set it to 1. All three are opt-in via a
+single \code{--prune-arcs} flag, default off, and all three were re-validated against the full toy suite
+before any real-plant number below was trusted.
+
+\subsection{Attempt 1: station-level window pruning -- found nothing}
+
+Omit $x_{g,u,v}$ when $u$'s earliest possible completion (plus any changeover) already exceeds $v$'s latest
+possible start, using each unit's own unconditional window from Section~\ref{sec:constraints}:
+\[
+L_s + p_s + \tau_{s,t} \;>\; H - T_t - p_t + \varepsilon.
+\]
+\textbf{Result on the real plant: zero arcs pruned} (1{,}033{,}544 before and after, at $H{=}120$). Exactly
+the outcome Section~\ref{sec:review} predicted: stations sharing a machine group share a process stage, so
+their windows are nearly identical and this test essentially never fires.
+
+\subsection{Attempt 2: queue-position-aware pruning -- found 2.2\%}
+
+Replace the flat $L_s$ above with the position-tightened $\mathrm{ready}(s,j)$ bound derived in
+Section~\ref{sec:mcut}: a late-queued unit of one station can now be shown to arrive too late for an
+early-queued unit of a different station in the same group -- a separation Attempt 1 could not see.
+\[
+\mathrm{ready}(s,j) + p_s + \tau_{s,t} \;>\; H - T_t - p_t + \varepsilon
+\]
+\textbf{Result on the real plant: 1{,}033{,}544 $\to$ 1{,}010{,}795 machine arcs, a reduction of 22{,}749
+(2.2\%).} Build time did not improve (18.0\,s $\to$ 28.5\,s): the per-pair check itself costs more than the
+saving at this pruning rate.
+
+\begin{center}
+\begin{tikzpicture}[scale=1, unit/.style={circle,draw,minimum size=7mm,font=\tiny},>={Stealth[length=1.8mm]}]
+\foreach \i in {0,...,5} \node[unit] (u\i) at (\i*1.5,0) {$j{=}\i$};
+\draw[-,thick] (-0.5,-0.9) -- (8.0,-0.9);
+\foreach \i/\y in {0/0,1/0,2/0,3/1,4/1,5/2} \draw[fill=blue!40] (\i*1.5-0.15,-0.9) rectangle (\i*1.5+0.15,-0.9+0.25+\y*0.3);
+\node[font=\tiny,anchor=north] at (3.75,-1.7) {ready$(s,j)$ rises in steps of $p_s$ every $M_g$ units};
+\end{tikzpicture}
+\end{center}
+\emph{Figure 7. The position-tightened ready-time bound grows in steps, giving a strictly tighter window
+than the flat bound Attempt 1 used.}
+
+\subsection{Attempt 3: the same technique applied to material routing -- found 0.76\%}
+
+Pranav's own hypothesis going into this review was that the material side -- ``one mapping, and the whole
+path converges into the final product'' -- should compress more than the machine side, since the bill of
+materials is a shallow, convergent tree. We checked the fan-out structure directly first:
+
+\begin{center}\small
+\begin{tabular}{@{}L{6.0cm}L{9.5cm}@{}}
+\toprule
+Property & Finding\\
+\midrule
+Single-consumer nodes (no routing choice, already free -- Section~\ref{sec:constraints}) & 9 of 27 stations\\
+Multi-consumer or directly-sold nodes (carry $r$ variables) & 18 of 27 stations\\
+Busiest fan-out node & E6 feeds 5 downstream stations (B9, D9, E9, F9, H9)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Applying the identical queue-position technique to $r_{i,q,c,k}$ -- omitting an entire supply-destination
+pair (all $k$ at once, since the destination bound does not vary by $k$) once the supply unit's tightened
+ready time exceeds the destination station's own flat latest-start bound:
+
+\textbf{Pruning carries one guard, pinned by validation.} The downstream demand-equality
+constraint, $\sum_q r_{i,q,c,k}=\mathrm{coef}\cdot a_{c,k}$, sums only over keys the pruning actually creates.
+The \code{LR6\_sell\_or\_continue} toy case exercises exactly this path, and the full 12-case suite is re-run
+from zero whenever the pruning changes.
+
+\textbf{Result on the real plant: 112{,}351 $\to$ 111{,}493 material-routing variables, a reduction of 858
+(0.76\%).} Traced to its exact source rather than left as an aggregate:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Supply node $\to$ destination & Supply units pruned & Destination's own size $U_c$ & $r$-variables saved\\
+\midrule
+A6 $\to$ B9 & 12 of 43 & 9  & 108\\
+A6 $\to$ F9 & 12 of 43 & 6  & 72\\
+E6 $\to$ B9 & 12 of 45 & 9  & 108\\
+E6 $\to$ D9 & 9 of 45  & 9  & 81\\
+E6 $\to$ F9 & 15 of 45 & 6  & 90\\
+E6 $\to$ H9 & 9 of 45  & 9  & 81\\
+G6 $\to$ D9 & 11 of 74 & 9  & 99\\
+G6 $\to$ F9 & 20 of 74 & 6  & 120\\
+G6 $\to$ H9 & 11 of 74 & 9  & 99\\
+\midrule
+\textbf{Total} & & & \textbf{858}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Every pruned pair feeds one of exactly four destinations -- B9, D9, F9, H9 -- the plant's slowest,
+lowest-volume products (30--42 processing minutes, demand 6--9 units at this horizon), whose feasible window
+is genuinely tight. Every other destination has a window too wide for any supply unit's tightened ready-time
+to ever exceed it -- the same root cause as Attempt 1: the plant offers little separation for a window-based
+bound to exploit, except at its few genuine bottleneck products.
+
+\textbf{Toy validation: all 12 solvable toy cases still match their hand-derived optima exactly} with both
+pruning attempts enabled together, including the two cases built specifically to exercise multi-consumer
+material structure (\code{LR4\_fanout}, \code{LR8\_diamond\_cash}).
+
+\section{The Idea Deliberately Not Built}\label{sec:notbuilt}
+
+A fuller reformulation was seriously considered: replacing the full $r_{i,q,c,k}$ grid at a fan-out node with
+a coarser per-(supply-unit, destination-\emph{station}) variable, folding away the per-consumer-unit index
+$k$ entirely. This is the idea the review in Section~\ref{sec:review} was specifically looking for. It was
+\textbf{not built}, for a concrete reason: at a fan-out node, \emph{which} destination gets a given supply
+unit is a genuine economic decision (different downstream products carry different prices), not pure
+symmetry -- unlike the ordered (single-consumer) case, where the match is forced by index arithmetic alone.
+Verifying that a chosen split across several destinations remains \emph{timing-feasible} once their
+interleaved consumption is considered together needs a cumulative (Hall-type) feasibility argument that is
+not a direct extension of anything already proven in this model. We were not willing to ship an unverified
+version that could either silently discard a feasible schedule or be wrong in a way the toy suite might not
+happen to exercise. It remains open (Part~\ref{part:open}), and is the one idea in this investigation that
+could plausibly matter more than the 2\% measured below.
+
+\section{Combined Effect and the Bottom Line}
+
+\begin{center}\small
+\begin{tabular}{@{}L{4.4cm}rrrrr@{}}
+\toprule
+Configuration & Total vars & Binary vars & $x$ (machine arcs) & $r$ (material) & Build time\\
+\midrule
+Baseline (no pruning) & 1{,}154{,}856 & 1{,}152{,}671 & 1{,}033{,}544 & 112{,}351 & 18.0\,s\\
++ Attempt 2 only & 1{,}132{,}107 & 1{,}129{,}922 & 1{,}010{,}795 & 112{,}351 & 28.5\,s\\
++ Attempts 2 and 3 & 1{,}131{,}249 & 1{,}129{,}064 & 1{,}010{,}795 & 111{,}493 & 50.6\,s\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Combined, the two validated techniques remove 23{,}607 of 1{,}154{,}856 variables -- \textbf{2.0\% of the
+model.} Both are kept in the code as a free, exact, opt-in flag, but neither changes the \emph{scale} of the
+underlying difficulty.
+
+\textbf{The honest conclusion.} The model is not misformulated. Three candidate reductions were identified,
+each proven exact before being trusted, each validated against every toy case before being measured, and
+each measured honestly on the real plant -- including the two that gave very little. What remains (roughly
+98\% of the dominant block) is the accepted cost of an exact, continuous-time, per-unit formulation of a
+job-shop scheduling problem with heterogeneous processing times within every machine group, at 5{,}643
+production units across 14 machines. Disjunctive (``who runs before whom'') formulations of this problem
+class are inherently quadratic in the number of operations sharing a resource; no reformulation that
+preserves exactness removes that scaling, only shrinks it at the margins -- exactly what was measured here.
+One point for completeness, not a recommendation to change course: the standard practical tool for exactly
+this class of problem in the wider operations-research literature is a constraint-programming
+\emph{cumulative} global constraint, which represents a resource's capacity directly rather than through
+pairwise disjunctive arcs and is typically far more scalable for pure sequencing. This project's governing
+rule has been SCIP/MILP only, with no CP-SAT and no time-bucketing, and that rule was respected throughout;
+the alternative is named here only so the choice to stay within SCIP is visible as a deliberate choice.
+
+\part{Validation Methodology}\label{part:validation}
+
+\section{Hand-Derived Toy Cases: Three Independent Methods Agree}\label{sec:toys}
+
+Eleven toy maps (13 scenarios with horizon and cash variants) were derived \emph{by hand}, before any solver
+ran, then solved by the per-unit model and by an independent time-indexed model on a one-minute grid (which
+cannot represent changeovers, so two cases are cross-checked by the replay checker and hand derivation
+only).
+
+\begin{center}\small
+\begin{tabular}{@{}lL{4.6cm}rrr@{}}
+\toprule
+Case & What it exercises & Hand & Per-unit & Time-indexed\\
+\midrule
+LR1 (H=57, 62) & basic flow and precedence & 800, 880 & 800, 880 & 800, 880\\
+LR2 setup & changeover, first use pays & 800 & 800 & n/a\\
+LR3 cash-tight & opening cash 40, cash binds & 800 & 800 & 800\\
+LR4 fan-out & one node feeding three consumers & 450 & 450 & 450\\
+LR5 coefficient & a unit needs two units of an input & 990 & 990 & 990\\
+LR6 sell-or-continue & sell a part or finish it & 505 & 505 & 505\\
+LR7 two-rate & two raw materials, fixed expense & 300 & 300 & 300\\
+LR8 diamond (cash 40, ample) & converge then fan out, cash binds & 540, 590 & 540, 590 & 540, 590\\
+LR9 edge & profitable, loss-making and too-slow chains & 1{,}170 & 1{,}170 & 1{,}170\\
+LR10 opening WIP & the plant carries 94 units of WIP & 720 & 720 & 720\\
+LR11 changeover & A$\to$B$\to$A switch penalty & 540 & 540 & n/a\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+All 13 results are proven optimal (gap 0\%), equal the hand derivation, and pass the independent replay
+check. This testing keeps three model properties under permanent guard: earliest starts respect opening WIP
+(LR10 exercises the path that matters for the plant); the cash big-$M$ is tight, which is what lets LR3 reach
+its true bound; and the machine arcs are pooled per group rather than duplicated per machine
+(Part~\ref{part:challenges}). The material-routing guard of Section~\ref{sec:pruning} is covered the same way.
+
+\section{Cross-Check Against the Supporting Pipeline}
+
+\begin{center}\small
+\begin{tabular}{@{}L{3.6cm}rrrL{4.0cm}@{}}
+\toprule
+Case & Ceiling & Greedy pipeline & Per-unit optimum & Certified by\\
+\midrule
+LR1, LR2, LR4, LR7, LR9, LR10, LR11 & = optimum & = optimum & agrees & greedy pipeline, instantly\\
+LR5 coefficient & 990 & 990 & 990 & greedy (drum rule), proven by per-unit\\
+LR8 ample cash & 590 & 520 & 590 & per-unit MILP handoff (9\,s)\\
+LR8 cash 40 & 590 & 520 & 540 & per-unit handoff; ceiling shown unattainable\\
+LR3 cash-tight & 880 & 780 & 800 & per-unit optimum proven (621\,s)\\
+LR6 sell-or-continue & 505 & 460 & 505 & per-unit optimum proven\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With the automatic handoff, 12 of 14 scenarios are certified end to end by the one-command pipeline; the
+remaining two carry proven optima from recorded per-unit runs.
+
+\part{Computational Results}\label{part:results}
+
+\section{The Full Plant by Horizon}\label{sec:frontier}
+
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrL{2.8cm}@{}}
+\toprule
+Horizon (min) & Days & Proven ceiling & Best executed & Contribution & Sold & Status\\
+\midrule
+480   & 1    & $-5{,}514$ & $-11{,}492$ & 8{,}508  & --- & older method\\
+960   & 2    & 4{,}316    & $-3{,}429$  & 16{,}571 & --- & older method\\
+1{,}200 & 2.5  & 8{,}678  & 3{,}839  & 23{,}839 & 185/391 & bracket\\
+1{,}320 & 2.75 & 10{,}640 & 6{,}290  & 26{,}290 & 229/391 & bracket\\
+\textbf{1{,}440} & \textbf{3} & \textbf{12{,}056} & \textbf{9{,}862} & \textbf{29{,}862} & \textbf{331/391} & \textbf{bracket, gap 18.2\%}\\
+1{,}560 & 3.25 & 12{,}056 & 12{,}056 & 32{,}056 & 391/391 & \textbf{optimal (plan = bound)}\\
+1{,}680 & 3.5  & 12{,}056 & 12{,}056 & 32{,}056 & 391/391 & \textbf{optimal (plan = bound)}\\
+\textbf{1{,}920} & \textbf{4} & \textbf{12{,}056} & \textbf{12{,}056} & 32{,}056 & 391/391 & \textbf{optimal (plan = bound)}\\
+2{,}400 & 5    & 12{,}056 & 12{,}056 & 32{,}056 & 391/391 & \textbf{optimal (plan = bound)}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The 1- and 2-day plans come from the older stepped-time method and have not been re-run through the
+per-unit pipeline. From 1{,}200 minutes up, every row is an executed schedule that passed the independent
+verifier, with cash never below 8{,}916.
+
+\section{Minimum Completion Time for Full Demand}
+
+The proven lower bound is $M\ge L_{\min}(g)+\mathrm{load}(g)/m_g+T_{\min}(g)$. Binding group 0 gives
+4{,}247 machine-minutes on 3 machines, hence \textbf{no schedule can finish before minute 1{,}416}.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Sequence source & Makespan & Profit & Cash floor\\
+\midrule
+greedy, balance (rope) & 2{,}021 & 12{,}056 & 9{,}923\\
+greedy, drum hybrid (best pure dispatch) & 1{,}979 & 12{,}056 & 9{,}923\\
+greedy, batch everywhere & 2{,}210 & 12{,}056 & 2{,}336\\
+\textbf{M8 sequence (borrowed)} & \textbf{1{,}544} & 12{,}056 & 8{,}916\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The certified bracket is $[1{,}416,\,1{,}544]$; the best schedule is within 9.0\% of the proven floor. A
+manual run in the real simulator finished at 1{,}606 minutes with breakdowns active; we have not reproduced
+it.
+
+\section{Provenance of the Results}
+
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Horizon & Self-contained dispatcher & With borrowed M8 sequence\\
+\midrule
+Full week (2{,}400) & \textbf{12{,}056, certified, 0.15\,s} & 12{,}056\\
+4 days (1{,}920) & 10{,}700 & 12{,}056, certified\\
+3 days (1{,}440) & 2{,}640 & 9{,}862\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The full-week result of 12{,}056 is fully self-contained: produced from a blank page in 0.15 seconds with no
+large model in the loop. The strong short-horizon numbers depend on the borrowed M8 sequence.
+
+\part{Limitations, Open Items, and Reproduction}\label{part:limits}
+
+\section{Limitations and Honest Caveats}
+
+\begin{enumerate}
+\item \textbf{Borrowed sequence.} The 3-day result and the finish at 1{,}544 minutes rely on the Phase-1 M8
+sequence; the full-week result does not.
+\item \textbf{M8 sequences.} M8's cash constraint covers the whole horizon only, so its schedules are not guaranteed cash-feasible. On Params-390 its schedule fell to $-2{,}872$ and was repaired by delaying starts, then replay-verified; the real simulator has not been run on it. M8 chooses its own product mix (its own demand-based ceilings, no M2 quota); the greedy pipeline and the horizon planner take M2's full-week quota, so their short-horizon mix is not necessarily globally optimal. M8 has one mode: a slot's setup may overlap the wait for material and flows between slots are continuous (fractional); cash is checked over the whole horizon only. Every M8 plan is replayed through the cash-safe executor and the independent verifier. The stored week result (12,056) was produced earlier under the stricter rule (setup starts with the job); a schedule valid under that rule is also valid under the current one, it is replay-verified, and it equals the M2 bound 12,056. The current mode has not been run at week scale. On the toys it matches the per-unit optimum on LR12 H=90 and LR13 H=60/75/78 and reaches 708 on LR14 H=80 (about 93 s). On LR13 H=64 its value is 1,020, the M2 value, from a plan that needs cash of $-50$ at t=2; the cash-safe replay of that plan gives 930 against the per-unit optimum 935. M8 is not an exact solver on the toys (LR4 510 against 450, LR6 560 against 505); its role is to supply sequences. M8 and the per-unit model were not run at $D=2$ or $D=3$.
+\item \textbf{Three-day figures.} 9{,}862: horizon planner with the week's quota and the borrowed M8 sequence (331 of 391 sold). 12{,}056: the M2 ceiling at 1{,}440 min, an upper bound and not a schedule. $-2{,}508$: an earlier diagnostic from the plain pipeline at 1{,}440 min (M2 gave the full-demand quota of 391, 341 sold), superseded. M2 bounds for $D=1,2,3,5$ on G50at80: $-5{,}514$, 4{,}316, 12{,}056, 12{,}056.
+\item \textbf{Conventions.} Flat setup per station change, first use pays the setup, processing at the fixed data value, no breakdowns, revenue at completion, zero salvage, one fixed charge per started week.
+\item \textbf{Fixed-expense convention.} A full 20{,}000 is charged at every horizon, and closing cash after
+the fixed expense must be non-negative -- stricter than the simulator.
+\item \textbf{The real simulator has not been run for a recorded comparison.} Every convention here is ours;
+the toy optima were derived under the same conventions, so the three agreeing methods confirm internal
+consistency, not agreement with the simulator.
+\item \textbf{Breakdowns are ignored.} The simulator's own breakdown logic only arms the timer for a
+station's \emph{original} machine; a second machine assigned to a busy station never breaks. With every
+group under 60\% load and 0.99 availability, the effect should be a dent, not a collapse, but it is untested.
+\item \textbf{The 1- and 2-day numbers} come from the older stepped-time method and are proven only within
+its own 60-minute model.
+\item \textbf{The 3-day answer is a bracket}, $[9{,}862,\,12{,}056]$.
+\item \textbf{The per-unit model cannot solve the full plant as one model}; the cash-timing layer
+(quadratic in purchases, about 4.3 million binaries) is its slowest part, and the two validated pruning
+attempts (Part~\ref{part:challenges}) together remove only 2.0\% of the model's size.
+\item \textbf{Neither pruning attempt's effect on \emph{solve} time} has been measured, only on build time and
+variable count, because no configuration of the full-size model has yet solved to completion or produced a
+strong bound in a short test.
+\item \textbf{The fan-out material reformulation} (Section~\ref{sec:notbuilt}) remains unbuilt -- the one
+idea that could plausibly matter more than the 2\% measured.
+\item \textbf{Real simulator mechanics not modelled:} moving a machine mid-unit cancels that unit's progress
+and refunds its inputs; a scheduled raw-material purchase fails silently if cash is short at that minute;
+same-minute visibility lags between product columns.
+\end{enumerate}
+
+\section{Open Items and Next Steps}\label{part:open}
+
+\begin{enumerate}
+\item \textbf{A full-size, full-horizon solve} with both validated pruning attempts enabled was started on
+Pranav's own desktop (more memory than the diagnostic cloud environment) to get real evidence on whether
+either reduction changes solve-time behaviour at scale, and on the still-open 3-day bracket
+$[9{,}862,\,12{,}056]$. Result pending.
+\item \textbf{Build the fan-out material reformulation properly}, with an explicit cumulative/Hall-type
+feasibility argument for interleaved destinations, rather than exact-elimination alone.
+\item \textbf{The \code{LR3\_cash} gap is closed.} An earlier run stopped at objective 720 against the
+expected 800 at a 900-second limit; the tightened big-M core model with \code{--fix-cash} now proves 800 in
+roughly 500 seconds. Resolved; kept here only as history.
+\item \textbf{Run the real simulator} on a few toy files and on the 3- and 4-day schedules, and record the
+accounting comparison.
+\item \textbf{Decide the 3-day question} (does full demand fit in 1{,}440 minutes?) -- the same as the
+minimum-completion-time bracket $[1{,}416,\,1{,}544]$, needing exact sequencing on the whole plant.
+\item \textbf{Stretch:} a self-contained short-horizon sequencer; warm-starting the per-unit model from the
+pipeline's schedule; machine-failure sensitivity.
+\end{enumerate}
+
+\subsection*{Reproduction (from the project root, \code{Goldratt\_M4\_FixedDays})}
+{\tiny\begin{verbatim}
+python Final_Model/pipeline.py --suite
+python Final_Model/pipeline.py --suite --full
+python Final_Model/pipeline.py --params data/Params-390_G50at80.json --horizon 2400 --provider greedy
+python Final_Model/pipeline.py --params data/Params-390_G50at80.json --horizon 1440 --horizon-aware
+python Per_Unit_Model/run_unit_lr.py --params Toy_Test_Models/Params-LR3_cash.json --horizon 62 --time 900 --expect 800
+python Per_Unit_Model/run_unit_lr.py --params data/Params-390_G50at80.json --horizon 120 --build-only \
+    --prune-arcs
+python Per_Unit_Model/run_lr_suite.py --prune-arcs
+\end{verbatim}}
+
+\subsection*{Files}
+\begin{center}\small
+\begin{tabular}{@{}L{5.6cm}L{9.2cm}@{}}
+\toprule
+\code{Final\_Model/} & pipeline, drum model, cumulative bound, executor, verifier, horizon planner, schedules\\
+\code{Per\_Unit\_\allowbreak Model/\allowbreak unit\_model.py} & the per-unit MILP described in full in
+Part~\ref{part:perunit}; \code{prune\_arcs=True} implements both pruning attempts of
+Part~\ref{part:challenges}\\
+\code{Per\_Unit\_\allowbreak Model/\allowbreak run\_unit\_lr.py}, \code{run\_lr\_suite.py} & single-case
+runner and the toy suite runner (LR1--LR14)\\
+\code{Per\_Unit\_\allowbreak Model/\allowbreak README.md} & dated entries recording every attempt, in the
+order tried\\
+\code{Toy\_Test\_\allowbreak Models/} & the 14 toy maps, hand-derived answers, network diagrams\\
+
+This document (\code{Goldratt\_Master\_Report}) & the complete, self-contained project record\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

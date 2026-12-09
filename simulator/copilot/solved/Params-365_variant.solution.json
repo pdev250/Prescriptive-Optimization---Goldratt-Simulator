@@ -1,0 +1,489 @@
+/* Co-Pilot solution for Params-365_variant.json. Delete this file to make the plant show 'not solved yet'. */
+COPILOT_SOLUTION_LOAD({
+ "meta": {
+  "params": "Params-365_variant.json",
+  "plant_key": "365_variant",
+  "H": 480.0,
+  "init_cash": 10000.0,
+  "min_per_day": 480,
+  "days_per_week": 5,
+  "weeks": 1,
+  "cash_relaxed": false,
+  "fixed_expense": 8000.0,
+  "method": "aggregate_dispatch",
+  "bound": -4410.0,
+  "bound_source": "SCIP aggregate (drum) model, a valid relaxation of the per-unit model",
+  "solved_from": "Params-365_variant.json",
+  "pipeline": {
+   "executed_profit": -9980.0,
+   "ceiling": -4410.0,
+   "optimal_equal_to_bound": false
+  },
+  "stage2": "per-unit MILP (SCIP), H=480, status=timelimit"
+ },
+ "groups": {
+  "0": {
+   "machines": 2,
+   "setup": 240.0,
+   "colour": "blue"
+  },
+  "1": {
+   "machines": 1,
+   "setup": 120.0,
+   "colour": "red"
+  },
+  "2": {
+   "machines": 1,
+   "setup": 60.0,
+   "colour": "cyan"
+  },
+  "3": {
+   "machines": 1,
+   "setup": 60.0,
+   "colour": "pink"
+  }
+ },
+ "raws": {
+  "C0": {
+   "cost": 90.0
+  },
+  "E0": {
+   "cost": 110.0
+  }
+ },
+ "stations": {
+  "A8": {
+   "group": 2,
+   "proc": 5.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "B6": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": 245.0,
+   "T": 0.0,
+   "Q": 10,
+   "quota": 10
+  },
+  "B6": {
+   "group": 0,
+   "proc": 30.0,
+   "setup": 240.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "C4": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": null,
+   "T": 5.0,
+   "Q": 22,
+   "quota": 0
+  },
+  "B8": {
+   "group": 2,
+   "proc": 7.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "B6": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": 260.0,
+   "T": 0.0,
+   "Q": 12,
+   "quota": 12
+  },
+  "C2": {
+   "group": 1,
+   "proc": 12.0,
+   "setup": 120.0,
+   "wip": 0.0,
+   "station_inputs": {},
+   "raw_inputs": {
+    "C0": 1
+   },
+   "raw_cost": 90.0,
+   "price": null,
+   "T": 45.0,
+   "Q": 22,
+   "quota": 0
+  },
+  "C4": {
+   "group": 3,
+   "proc": 15.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "C2": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": null,
+   "T": 30.0,
+   "Q": 22,
+   "quota": 0
+  },
+  "C6": {
+   "group": 0,
+   "proc": 25.0,
+   "setup": 240.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "C4": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": null,
+   "T": 5.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "C8": {
+   "group": 2,
+   "proc": 5.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "C6": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": 235.0,
+   "T": 0.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "D8": {
+   "group": 2,
+   "proc": 6.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "E6": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": 190.0,
+   "T": 0.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "E2": {
+   "group": 1,
+   "proc": 10.0,
+   "setup": 120.0,
+   "wip": 0.0,
+   "station_inputs": {},
+   "raw_inputs": {
+    "E0": 1
+   },
+   "raw_cost": 110.0,
+   "price": null,
+   "T": 33.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "E4": {
+   "group": 3,
+   "proc": 15.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "E2": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": null,
+   "T": 18.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "E6": {
+   "group": 0,
+   "proc": 15.0,
+   "setup": 240.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "E4": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": null,
+   "T": 3.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "E8": {
+   "group": 2,
+   "proc": 3.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "E6": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": 160.0,
+   "T": 0.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "F4": {
+   "group": 3,
+   "proc": 20.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "E2": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": null,
+   "T": 34.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "F6": {
+   "group": 0,
+   "proc": 30.0,
+   "setup": 240.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "F4": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": null,
+   "T": 4.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "F8": {
+   "group": 2,
+   "proc": 4.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "F6": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": 255.0,
+   "T": 0.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "G6": {
+   "group": 0,
+   "proc": 45.0,
+   "setup": 240.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "F4": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": null,
+   "T": 3.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "G8": {
+   "group": 2,
+   "proc": 5.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "G6": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": 310.0,
+   "T": 0.0,
+   "Q": 0,
+   "quota": 0
+  },
+  "H8": {
+   "group": 2,
+   "proc": 3.0,
+   "setup": 60.0,
+   "wip": 0.0,
+   "station_inputs": {
+    "G6": 1
+   },
+   "raw_inputs": {},
+   "raw_cost": 0,
+   "price": 285.0,
+   "T": 0.0,
+   "Q": 0,
+   "quota": 0
+  }
+ },
+ "signature": "[[\"g\",0,2,240],[\"g\",1,1,120],[\"g\",2,1,60],[\"g\",3,1,60],[0,8,2,5,60,0,null,null,false,[[1,6]]],[0,10,0,0,0,14,null,245,true,[[0,8]]],[1,6,0,30,240,0,null,null,false,[[2,4]]],[1,8,2,7,60,0,null,null,false,[[1,6]]],[1,10,0,0,0,12,null,260,true,[[1,8]]],[2,0,0,0,0,0,90,null,false,[]],[2,2,1,12,120,0,null,null,false,[[2,0]]],[2,4,3,15,60,0,null,null,false,[[2,2]]],[2,6,0,25,240,0,null,null,false,[[2,4]]],[2,8,2,5,60,0,null,null,false,[[2,6]]],[2,10,0,0,0,15,null,235,true,[[2,8]]],[3,8,2,6,60,0,null,null,false,[[4,6]]],[3,10,0,0,0,7,null,190,true,[[3,8]]],[4,0,0,0,0,0,110,null,false,[]],[4,2,1,10,120,0,null,null,false,[[4,0]]],[4,4,3,15,60,0,null,null,false,[[4,2]]],[4,6,0,15,240,0,null,null,false,[[4,4]]],[4,8,2,3,60,0,null,null,false,[[4,6]]],[4,10,0,0,0,12,null,160,true,[[4,8]]],[5,4,3,20,60,0,null,null,false,[[4,2]]],[5,6,0,30,240,0,null,null,false,[[5,4]]],[5,8,2,4,60,0,null,null,false,[[5,6]]],[5,10,0,0,0,10,null,255,true,[[5,8]]],[6,6,0,45,240,0,null,null,false,[[5,4]]],[6,8,2,5,60,0,null,null,false,[[6,6]]],[6,10,0,0,0,18,null,310,true,[[6,8]]],[7,8,2,3,60,0,null,null,false,[[6,6]]],[7,10,0,0,0,5,null,285,true,[[7,8]]],[\"m\",8000,10000,1]]",
+ "q_order": [
+  "C2",
+  "E2",
+  "C4",
+  "E4",
+  "F4",
+  "B6",
+  "C6",
+  "E6",
+  "F6",
+  "G6",
+  "A8",
+  "B8",
+  "C8",
+  "D8",
+  "E8",
+  "F8",
+  "G8",
+  "H8"
+ ],
+ "m8_short": {
+  "H": 480.0,
+  "cap_s": 300,
+  "status": "timelimit",
+  "slots": "greedy",
+  "gap": 0.1682717291044429,
+  "m8_profit": -5965.0,
+  "seconds": 299.3,
+  "replay": {
+   "profit": -7525.0,
+   "lowest_cash": 8830.0,
+   "cash_ok": true,
+   "verifier": "PASS",
+   "fractional_slots": 0
+  }
+ },
+ "exact": {
+  "limit": 900.0,
+  "solve_s": 899.8,
+  "gap": 0.023550724637680993,
+  "H": 480.0,
+  "status": "timelimit",
+  "profit": -5650.0,
+  "revenue": 3610.0,
+  "raw": 1260.0,
+  "fixed": 8000.0,
+  "opening_cash": 10000.0,
+  "cash_low": 8830.0,
+  "closing_cash": 4350.0,
+  "machines": {
+   "0-0": [
+    {
+     "s": "B6",
+     "n": 7,
+     "start": 240.0,
+     "end": 452.0,
+     "setup": 240.0
+    }
+   ],
+   "0-1": [
+    {
+     "s": "B6",
+     "n": 7,
+     "start": 240.0,
+     "end": 452.0,
+     "setup": 240.0
+    }
+   ],
+   "1-0": [
+    {
+     "s": "C2",
+     "n": 14,
+     "start": 120.0,
+     "end": 288.0,
+     "setup": 120.0
+    }
+   ],
+   "2-0": [
+    {
+     "s": "A8",
+     "n": 2,
+     "start": 270.0,
+     "end": 280.0,
+     "setup": 60.0
+    },
+    {
+     "s": "B8",
+     "n": 12,
+     "start": 396.0,
+     "end": 480.0,
+     "setup": 60.0
+    }
+   ],
+   "3-0": [
+    {
+     "s": "C4",
+     "n": 14,
+     "start": 132.0,
+     "end": 341.99999999999994,
+     "setup": 60.0
+    }
+   ]
+  },
+  "buys": [
+   {
+    "raw": "C0",
+    "qty": 14,
+    "cost": 1260.0,
+    "first": 120.0
+   }
+  ],
+  "sold": [
+   {
+    "product": "A10",
+    "price": 245.0,
+    "demand": 14.0,
+    "sold": 2
+   },
+   {
+    "product": "B10",
+    "price": 260.0,
+    "demand": 12.0,
+    "sold": 12
+   },
+   {
+    "product": "C10",
+    "price": 235.0,
+    "demand": 15.0,
+    "sold": 0
+   },
+   {
+    "product": "D10",
+    "price": 190.0,
+    "demand": 7.0,
+    "sold": 0
+   },
+   {
+    "product": "E10",
+    "price": 160.0,
+    "demand": 12.0,
+    "sold": 0
+   },
+   {
+    "product": "F10",
+    "price": 255.0,
+    "demand": 10.0,
+    "sold": 0
+   },
+   {
+    "product": "G10",
+    "price": 310.0,
+    "demand": 18.0,
+    "sold": 0
+   },
+   {
+    "product": "H10",
+    "price": 285.0,
+    "demand": 5.0,
+    "sold": 0
+   }
+  ]
+ }
+});

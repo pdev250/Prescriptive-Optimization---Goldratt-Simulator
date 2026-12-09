@@ -1,0 +1,142 @@
+{
+ "case": "LR11_changeover",
+ "H": 45.0,
+ "status": "optimal",
+ "gap": 0.0,
+ "solve_s": 1.1,
+ "objective": 540.0,
+ "profit": 540.0,
+ "revenue": 600.0,
+ "raw": 60.0,
+ "fixed": 0.0,
+ "fixed_rule": "inherited: one full week's fixed expense per started week",
+ "opening_cash": 10000.0,
+ "cash_low": 9940.0,
+ "closing_cash": 10540.0,
+ "check_ok": true,
+ "machines": {
+  "0-0": [
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 0.0,
+    "end": 3.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 3.0000000000000004,
+    "end": 6.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 6.0,
+    "end": 9.0,
+    "setup": 0.0
+   }
+  ],
+  "0-1": [
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 0.0,
+    "end": 3.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 6.0,
+    "end": 9.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 9.0,
+    "end": 12.0,
+    "setup": 0.0
+   }
+  ],
+  "1-0": [
+   {
+    "s": "C6",
+    "n": 2,
+    "start": 4.0,
+    "end": 14.0,
+    "setup": 4.0
+   },
+   {
+    "s": "A6",
+    "n": 3,
+    "start": 18.0,
+    "end": 33.0,
+    "setup": 4.0
+   },
+   {
+    "s": "C6",
+    "n": 1,
+    "start": 38.0,
+    "end": 43.0,
+    "setup": 4.0
+   }
+  ],
+  "2-0": [
+   {
+    "s": "C9",
+    "n": 1,
+    "start": 9.0,
+    "end": 11.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A9",
+    "n": 2,
+    "start": 23.0,
+    "end": 35.0,
+    "setup": 0.0
+   },
+   {
+    "s": "C9",
+    "n": 2,
+    "start": 35.0,
+    "end": 45.0,
+    "setup": 0.0
+   }
+  ],
+  "2-1": [
+   {
+    "s": "A9",
+    "n": 1,
+    "start": 33.0,
+    "end": 35.0,
+    "setup": 0.0
+   }
+  ]
+ },
+ "buys": [
+  {
+   "raw": "A0",
+   "qty": 6,
+   "cost": 60.0,
+   "first": 0.0
+  }
+ ],
+ "sold": [
+  {
+   "product": "A10",
+   "price": 100.0,
+   "demand": 3.0,
+   "sold": 3
+  },
+  {
+   "product": "C10",
+   "price": 100.0,
+   "demand": 3.0,
+   "sold": 3
+  }
+ ]
+}

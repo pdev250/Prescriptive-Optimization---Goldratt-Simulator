@@ -1,0 +1,176 @@
+{
+ "case": "LR8_diamond_cash",
+ "H": 45.0,
+ "status": "optimal",
+ "gap": 0.0,
+ "solve_s": 45.1,
+ "objective": 540.0,
+ "profit": 540.0,
+ "revenue": 720.0,
+ "raw": 180.0,
+ "fixed": 0.0,
+ "fixed_rule": "inherited: one full week's fixed expense per started week",
+ "opening_cash": 40.0,
+ "cash_low": 0.0,
+ "closing_cash": 580.0,
+ "check_ok": true,
+ "machines": {
+  "0-0": [
+   {
+    "s": "A3",
+    "n": 2,
+    "start": 0.0,
+    "end": 6.000999999999998,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 9.0,
+    "end": 12.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 2,
+    "start": 12.0,
+    "end": 22.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 2,
+    "start": 22.0,
+    "end": 28.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 28.0,
+    "end": 31.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 31.0,
+    "end": 34.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 35.0,
+    "end": 38.0,
+    "setup": 0.0
+   }
+  ],
+  "0-1": [
+   {
+    "s": "B3",
+    "n": 2,
+    "start": 0.0,
+    "end": 6.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 9.0,
+    "end": 12.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 3,
+    "start": 12.0,
+    "end": 21.999,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 2,
+    "start": 23.0,
+    "end": 29.0,
+    "setup": 0.0
+   }
+  ],
+  "1-0": [
+   {
+    "s": "A6",
+    "n": 9,
+    "start": 3.0,
+    "end": 42.0,
+    "setup": 0.0
+   }
+  ],
+  "2-0": [
+   {
+    "s": "A9",
+    "n": 2,
+    "start": 7.0,
+    "end": 13.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B9",
+    "n": 2,
+    "start": 20.0,
+    "end": 26.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A9",
+    "n": 1,
+    "start": 26.0,
+    "end": 28.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B9",
+    "n": 1,
+    "start": 34.0,
+    "end": 37.0,
+    "setup": 0.0
+   }
+  ],
+  "2-1": [
+   {
+    "s": "B9",
+    "n": 3,
+    "start": 34.0,
+    "end": 45.0,
+    "setup": 0.0
+   }
+  ]
+ },
+ "buys": [
+  {
+   "raw": "A0",
+   "qty": 9,
+   "cost": 90.0,
+   "first": 0.0
+  },
+  {
+   "raw": "B0",
+   "qty": 9,
+   "cost": 90.0,
+   "first": 0.0
+  }
+ ],
+ "sold": [
+  {
+   "product": "A10",
+   "price": 100.0,
+   "demand": 3.0,
+   "sold": 3
+  },
+  {
+   "product": "B10",
+   "price": 70.0,
+   "demand": 600.0,
+   "sold": 6
+  }
+ ]
+}

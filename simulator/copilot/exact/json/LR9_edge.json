@@ -1,0 +1,83 @@
+{
+ "case": "LR9_edge",
+ "H": 60.0,
+ "status": "optimal",
+ "gap": 0.0,
+ "solve_s": 6.5,
+ "objective": 1170.0,
+ "profit": 1170.0,
+ "revenue": 1300.0,
+ "raw": 130.0,
+ "fixed": 0.0,
+ "fixed_rule": "inherited: one full week's fixed expense per started week",
+ "opening_cash": 10000.0,
+ "cash_low": 9940.0,
+ "closing_cash": 11170.0,
+ "check_ok": true,
+ "machines": {
+  "0-0": [
+   {
+    "s": "A3",
+    "n": 6,
+    "start": 0.0,
+    "end": 18.0,
+    "setup": 0.0
+   }
+  ],
+  "0-1": [
+   {
+    "s": "A3",
+    "n": 7,
+    "start": 0.0,
+    "end": 21.0,
+    "setup": 0.0
+   }
+  ],
+  "1-0": [
+   {
+    "s": "A6",
+    "n": 13,
+    "start": 3.0,
+    "end": 58.0,
+    "setup": 0.0
+   }
+  ],
+  "2-0": [
+   {
+    "s": "A9",
+    "n": 13,
+    "start": 7.0,
+    "end": 60.0,
+    "setup": 0.0
+   }
+  ]
+ },
+ "buys": [
+  {
+   "raw": "A0",
+   "qty": 13,
+   "cost": 130.0,
+   "first": 0.0
+  }
+ ],
+ "sold": [
+  {
+   "product": "A10",
+   "price": 100.0,
+   "demand": 600.0,
+   "sold": 13
+  },
+  {
+   "product": "B10",
+   "price": 5.0,
+   "demand": 600.0,
+   "sold": 0
+  },
+  {
+   "product": "C10",
+   "price": 1000.0,
+   "demand": 600.0,
+   "sold": 0
+  }
+ ]
+}

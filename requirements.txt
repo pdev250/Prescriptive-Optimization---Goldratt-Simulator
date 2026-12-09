@@ -1,0 +1,4 @@
+# Needed for every Python step in VERIFY.md (tested with 6.3.0 and SCIP 10.0)
+pyscipopt>=6.3
+# Only for the toy-network picture scripts in Toy_Test_Models/ (gen_lr_network_png.py, gen_lr_more.py)
+matplotlib

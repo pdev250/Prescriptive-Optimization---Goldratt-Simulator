@@ -1,0 +1,757 @@
+{
+  "metadata": {
+    "fileName": "LR5_coef",
+    "fixedExp": 0,
+    "initCash": 10000,
+    "weeks": 1
+  },
+  "resourceInfo": [
+    {
+      "type": 0,
+      "colour": "blue",
+      "setupTimeConfig": {
+        "code": 0,
+        "time": 0,
+        "mf": 1000000,
+        "mr": 1
+      },
+      "num": 2
+    },
+    {
+      "type": 1,
+      "colour": "red",
+      "setupTimeConfig": {
+        "code": 0,
+        "time": 0,
+        "mf": 1000000,
+        "mr": 1
+      },
+      "num": 1
+    },
+    {
+      "type": 2,
+      "colour": "cyan",
+      "setupTimeConfig": {
+        "code": 0,
+        "time": 0,
+        "mf": 1000000,
+        "mr": 1
+      },
+      "num": 1
+    }
+  ],
+  "processInfo": [
+    [
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": false,
+        "childNodes": [],
+        "productionMode": false,
+        "cost": 10
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": {
+          "code": 0,
+          "time": 0,
+          "mf": 1000000,
+          "mr": 1
+        },
+        "procConfig": {
+          "code": 0,
+          "time": 2
+        },
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": "2",
+        "timeSinceProduction": 0,
+        "isDummy": false,
+        "childNodes": [
+          [
+            0,
+            0
+          ]
+        ],
+        "productionMode": false,
+        "breakdown": false,
+        "timeSinceRepair": 0,
+        "numBreakdowns": 0
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 1,
+        "status": 0,
+        "units": 0,
+        "setupConfig": {
+          "code": 0,
+          "time": 0,
+          "mf": 1000000,
+          "mr": 1
+        },
+        "procConfig": {
+          "code": 0,
+          "time": 4
+        },
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": "4",
+        "timeSinceProduction": 0,
+        "isDummy": false,
+        "childNodes": [
+          [
+            0,
+            2
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "productionMode": false,
+        "breakdown": false,
+        "timeSinceRepair": 0,
+        "numBreakdowns": 0
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 2,
+        "status": 0,
+        "units": 0,
+        "setupConfig": {
+          "code": 0,
+          "time": 0,
+          "mf": 1000000,
+          "mr": 1
+        },
+        "procConfig": {
+          "code": 0,
+          "time": 2
+        },
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": "2",
+        "timeSinceProduction": 0,
+        "isDummy": false,
+        "childNodes": [
+          [
+            0,
+            4
+          ]
+        ],
+        "productionMode": false,
+        "breakdown": false,
+        "timeSinceRepair": 0,
+        "numBreakdowns": 0
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 11,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": false,
+        "childNodes": [
+          [
+            0,
+            6
+          ]
+        ],
+        "productionMode": false,
+        "sellingPrice": 120,
+        "isDemand": true
+      }
+    ],
+    [
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": {
+          "code": 0,
+          "time": 0,
+          "mf": 1000000,
+          "mr": 1
+        },
+        "procConfig": {
+          "code": 0,
+          "time": 3
+        },
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": "3",
+        "timeSinceProduction": 0,
+        "isDummy": false,
+        "childNodes": [
+          [
+            0,
+            0
+          ]
+        ],
+        "productionMode": false,
+        "breakdown": false,
+        "timeSinceRepair": 0,
+        "numBreakdowns": 0
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      }
+    ],
+    [
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": {
+          "code": 0,
+          "time": 0,
+          "mf": 1000000,
+          "mr": 1
+        },
+        "procConfig": {
+          "code": 0,
+          "time": 2
+        },
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": "2",
+        "timeSinceProduction": 0,
+        "isDummy": false,
+        "childNodes": [
+          [
+            0,
+            0
+          ]
+        ],
+        "productionMode": false,
+        "breakdown": false,
+        "timeSinceRepair": 0,
+        "numBreakdowns": 0
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      },
+      {
+        "type": 0,
+        "status": 0,
+        "units": 0,
+        "setupConfig": 0,
+        "procConfig": 0,
+        "setupTime": 0,
+        "displaySetupTime": 0,
+        "timeSinceSetup": 0,
+        "procTime": 0,
+        "displayProcTime": 0,
+        "timeSinceProduction": 0,
+        "isDummy": true,
+        "childNodes": [],
+        "productionMode": false
+      }
+    ]
+  ],
+  "connectorInfo": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      0,
+      8
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      1,
+      8
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      2,
+      8
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      8,
+      0,
+      6
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      8,
+      0,
+      6
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      2,
+      8,
+      0,
+      6
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      6,
+      0,
+      4
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      4,
+      0,
+      0
+    ]
+  ]
+}

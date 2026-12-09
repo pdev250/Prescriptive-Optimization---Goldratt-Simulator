@@ -1,0 +1,742 @@
+\documentclass[10pt,aspectratio=169]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,tikz,graphicx,array}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber{} / \inserttotalframenumber\hspace{2mm}\vspace{1mm}}
+\setbeamertemplate{itemize items}[triangle]
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamercolor{frametitle}{fg=blue!45!black}
+\setbeamercolor{itemize item}{fg=blue!50!black}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setlength{\leftmargini}{1.2em}
+\newcommand{\key}[1]{\textbf{#1}}
+\newcommand{\fnote}[1]{\par\vspace{1.5mm}{\footnotesize #1}}
+\newcommand{\symfoot}[1]{\vfill{\color{black!60}\tiny Symbols: #1}\par}
+\tikzset{nd/.style={draw,circle,inner sep=1.2pt,font=\scriptsize},
+ mc/.style={draw,rectangle,inner sep=2pt,font=\scriptsize},
+ ar/.style={-{Stealth[length=1.8mm]},thick}}
+\title{Goldratt Factory Scheduling and Profit Optimisation}
+\subtitle{The Per-Unit MILP: Formulation, Controls, and Proof}
+\author{Pranav Dev}
+\date{December 2026}
+\begin{document}
+\begin{frame}
+\titlepage
+\centering\small An exact mixed-integer model in which every unit and every machine route is explicit.\\
+Optimality is proven on 14 toy cases; for the Params-390 plant the result is a best-known plan with a proven upper bound.
+\end{frame}
+
+\begin{frame}{Outline}
+\begin{columns}[T]\begin{column}{.48\textwidth}
+\begin{enumerate}
+\item The factory: what is decided
+\item The per-unit idea: jobs with continuous start times
+\item Sets, variables, objective
+\item The constraints: six families, each with its reason
+\end{enumerate}\end{column}
+\begin{column}{.48\textwidth}
+\begin{enumerate}\setcounter{enumi}{4}
+\item What is relaxed and what is not
+\item Tightening controls: readiness floor, tight big-M
+\item Branch and bound, and the toy results
+\item Plan horizon versus proven-optimum horizon; the plant; limits
+\end{enumerate}\end{column}\end{columns}
+\fnote{In the diagrams, circles are production units, squares are machines or fixed events, and arrows show the direction of flow or ordering.}
+\end{frame}
+
+\begin{frame}{Approaches tried: the map}
+\footnotesize\raggedright\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{0.8cm}@{}}\toprule Approach & Outcome & Status & Slide\\\midrule
+Early lot-based makespan MILP & 2,806-minute finish; LP gap 168\% after 2 min & superseded & --\\
+M2 aggregate ceiling & proven upper bounds; no schedule & kept (bound) & 25\\
+M3/M4 stepped time (60 min) & first plans; 3,337 on day 3 against 8,956 from the real-clock method & retired & --\\
+Real-clock dispatcher & finish 1,544 min, profit 12,056; day 3: 8,956 & kept: executor, checker & 25\\
+Group-by-group MILPs, Benders loop & finishes of 1,954 to 2,861 min & abandoned & --\\
+M5 exact 1-minute grid & about 43,000 variables for day 1; nothing better than producing nothing & intractable & --\\
+M6/M7 continuous-time sequencing & day 5: 6,120 against 12,056 & abandoned & --\\
+M8 slot (GLSP) MILP & slot plan, profit 12,056 at the full week; sequences replayed by the repair dispatcher (Route 2) & parked, sequences kept & 4\\
+M9/M12 bucketed variants, tail reassignment & declared feasible schedules infeasible; no gain on windows up to 120 operations & closed & --\\
+Per-unit MILP & exact; 14 toy cases proven optimal & final (Route 1) & 9--37\\\bottomrule\end{tabular}
+\par\vspace{1mm}{\scriptsize Route 1 = per-unit MILP. Route 2 = M8 + cash-safe repair + dispatcher. M2 gives the bound. Slides 25, 26.}
+\end{frame}
+
+\begin{frame}{M8: the slot (GLSP) model}
+\begin{itemize}\small
+\item \key{What it does.} Each machine has an ordered list of slots; each slot runs one station for a number of units, with a setup charged when a slot changes station. Its output is a slot plan: the order of stations on every machine, with units and start times. On its own it is not the schedule that is executed.
+\item \key{Constraints.} Demand and station ceilings, slot ordering and horizon, setup carry-over, producer-to-consumer flow timing, material balance, one aggregate cash row, fixed charge, opening stock, integrality.
+\item \key{Result.} Params-390 at the full week: profit 12,056, optimal, gap 0, 2,486 s, 14 machines. The schedule is built in two further steps: the cash-safe repair replays M8's per-machine sequences with a dispatcher (start a job when the machine is free, the inputs exist and cash covers the purchase), and the independent verifier checks the result. The horizon planner reuses the same sequences.
+\item \key{Limit.} Flows between slots are continuous: a consumer can be fed by pieces from two slots, each limited by its own elapsed processing time, so a unit need not come whole from one machine. Cash covers the whole horizon only, so M8's own timing fell to $-2{,}872$ and was repaired by delaying starts, then replay-verified. The real simulator has not been run on it.
+\item \key{Mode.} One mode: a slot's setup may overlap the wait for material; flows between slots are continuous. The stored week run used the stricter rule (setup starts with the job); the current mode has not been run at week scale. M8 is not exact on the toys (LR4 510 against 450, LR6 560 against 505).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Problem statement, scope and modelling assumptions}
+\begin{columns}[T]\begin{column}{.5\textwidth}
+\textbf{Decision problem.} For a horizon of $D$ days ($H=480D$ minutes), choose what to buy, which units to make, the sequence of every machine, and what to sell, to maximise cash profit $P(D)$ on the Params-390 plant.\\[2mm]
+\textbf{Research questions}
+\begin{enumerate}
+\item Can sequencing, material timing and cash timing be modelled exactly without a time grid?
+\item What is the highest profit per horizon, and can it be proven?
+\item Where does the exact model stop scaling, and what closes the gap?
+\end{enumerate}\end{column}
+\begin{column}{.47\textwidth}\footnotesize\textbf{Assumptions (all coefficients = 1)}
+\begin{itemize}
+\item Machines in a group are identical; setup is flat per station change and the first use pays it.
+\item Raw material is bought when the consuming unit starts; zero lead time, paid at once.
+\item Revenue is recognised when a unit completes and is sold; sales are capped by demand.
+\item Zero salvage: unsold stock and WIP are worth nothing; processing times are the data values.
+\item Fixed expense 20,000 per started week.
+\item No breakdowns in the model (availability treated as 100\%).
+\end{itemize}\end{column}\end{columns}
+\fnote{Scope: Params-390 and 14 toy cases (15 scenarios) for proof; results are instance-specific.}
+\end{frame}
+
+\begin{frame}{The factory: Params-390 and its machine groups}
+\begin{columns}[T]\begin{column}{.56\textwidth}
+\begin{itemize}
+\item 8 finished products (A--H) from 6 raw materials, 27 workstations on 5 groups of identical parallel machines; each group has its own setup (changeover) time.
+\item Material climbs a bill of materials (BOM) up to five levels; some products need several components together.
+\item Money: 10,000 opening cash; raw material is paid when bought; a fixed expense of 20,000 is charged per started week; revenue arrives when a unit is sold.
+\item Decision: what to buy, how to sequence every machine, how much of each product to sell (capped at demand), to maximise profit inside a horizon of D days (1 day = 480 min).
+\end{itemize}\end{column}
+\begin{column}{.42\textwidth}\footnotesize
+\begin{tabular}{@{}clccc@{}}\toprule Grp & Colour & Mach. & Setup & Row\\\midrule
+0 & blue & 3 & 0 & 9\\ 1 & cyan & 2 & 15 & 2\\ 2 & red & 3 & 0 & 6\\ 3 & pink & 3 & 15 & 1\\ 4 & brown & 3 & 5 & 3\\\bottomrule\end{tabular}\\[2mm]
+\begin{tabular}{@{}lr@{}}\toprule Total demand & 391 units\\ Opening WIP & 94 units\\ Maximum revenue & 56,020\\ Raw for full demand & 23,964\\ Fixed expense & 20,000\\ Profit ceiling & 12,056\\\bottomrule\end{tabular}
+\end{column}\end{columns}
+\fnote{The 12,056 ceiling is the value of ``sell everything, buy only what is needed, ignore time''. It is a proven upper bound. The best known plan for Params-390 also reaches 12,056.}
+\end{frame}
+
+\begin{frame}{The bill of materials: fan-out and fan-in}
+\begin{columns}[T]\begin{column}{.5\textwidth}
+\begin{tikzpicture}[x=1.15cm,y=.62cm]
+\node[mc](r1) at (0,0){raw};\node[mc](a1) at (1.6,0){row 3};\node[mc](b1) at (3.2,1){row 6};\node[mc](c1) at (3.2,-1){row 6};
+\node[mc](d1) at (4.8,1){row 9};\node[mc](d2) at (4.8,-1){row 9};
+\draw[ar](r1)--(a1);\draw[ar](a1)--(b1);\draw[ar](a1)--(c1);\draw[ar](b1)--(d1);\draw[ar](c1)--(d2);
+\node[font=\scriptsize] at (1.6,1.6){fan-out: one input, several consumers};
+\node[mc](r2) at (0,-3.2){raw};\node[mc](r3) at (0,-4.4){raw};\node[mc](m1) at (1.6,-3.2){row 3};\node[mc](m2) at (1.6,-4.4){row 1};
+\node[mc](f) at (3.2,-3.8){row 6};\node[mc](g) at (4.8,-3.8){row 9};
+\draw[ar](r2)--(m1);\draw[ar](r3)--(m2);\draw[ar](m1)--(f);\draw[ar](m2)--(f);\draw[ar](f)--(g);
+\node[font=\scriptsize] at (3.2,-5.3){fan-in: all components must arrive};
+\end{tikzpicture}\end{column}
+\begin{column}{.47\textwidth}
+\begin{itemize}
+\item \key{Fan-out}: one intermediate feeds several consumers; each unit must choose a destination.
+\item \key{Fan-in}: a finished product cannot complete until every component has arrived.
+\item These two features are where the model needs real decisions (routing variables) instead of fixed bookkeeping.
+\end{itemize}
+\fnote{Read left to right: raw materials enter, climb up to four processing rows, and leave as finished product at demand.}
+\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Why the problem is hard: three effects interact}
+\begin{itemize}
+\item \key{Sequencing.} Each machine does one unit at a time and pays a setup when it switches station, so the order of work changes how much fits in the horizon.
+\item \key{Material coupling.} A unit cannot start until its inputs exist and have finished; a shared intermediate must decide which consumer each copy serves.
+\item \key{Cash.} Raw material is paid at purchase but revenue arrives at a sale; a physically valid plan is infeasible if cash goes negative part-way through.
+\end{itemize}
+\vspace{2mm}
+A time-indexed model represents all three correctly but grows with the horizon: at 1-minute ticks a single day on a handful of stations already needs about 43,000 binary decisions. The aim of the per-unit model is to represent all three exactly without a time grid.
+\end{frame}
+
+\begin{frame}{The per-unit idea: jobs with continuous start times}
+\begin{columns}[T]\begin{column}{.55\textwidth}
+\begin{itemize}
+\item Every unit that could be produced is a distinct job, enumerated in advance, with a continuous start time $S$ to be decided.
+\item A machine is not a grid to fill minute by minute; it processes jobs one at a time in a sequence the model chooses.
+\item A setup is incurred only when two consecutive jobs on a machine belong to different stations.
+\item The number of jobs depends on how many units are worth making (a number the data proves), not on the horizon.
+\end{itemize}\end{column}
+\begin{column}{.42\textwidth}
+\begin{tikzpicture}[x=1cm,y=.8cm]
+\node[mc](m) at (0,0){machine};\node[nd](u1) at (1.6,0){$u_1$};\node[nd](u2) at (2.8,0){$u_2$};\node[nd](u3) at (4,0){$u_3$};
+\draw[ar](m)--(u1);\draw[ar](u1)--(u2);\draw[ar](u2)--(u3);
+\node[font=\scriptsize] at (2.4,-.9){one route, order chosen by the model};
+\end{tikzpicture}\end{column}\end{columns}
+\vspace{1mm}Three commitments make it precise:
+\begin{itemize}
+\item \key{Per-unit identity:} each physical unit is a job with its own start $S$; model size does not depend on the horizon.
+\item \key{Sequencing as routing:} each machine follows a route from job to job; setup is paid exactly at a change of station.
+\item \key{Flow, not path enumeration:} material is matched unit to unit as it climbs the BOM.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Notation (1 of 2): sets, data and derived bounds}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{2.4cm}p{9.3cm}@{}}\toprule Symbol & Meaning\\\midrule
+$s$, $g(s)$, $M_g$ & station; its machine group; number of identical machines in that group ($M_g$ is a machine count)\\
+$j,\ U_s$ & unit index $0..U_s{-}1$; most units of $s$ worth making (index set of unit $(s,j)$)\\
+$c$, $i$ & consumer station and input station; $\mathrm{coef}_{i,c}=1$ unit of $i$ per unit of $c$\\
+$p_s$, $\sigma_g$ & processing minutes per unit; flat setup minutes when a machine of group $g$ changes station\\
+$H$, $D$ & horizon in minutes, $H=480D$; number of days\\
+$wip_i$ & opening units of node $i$ already in stock\\
+$L_s$ & earliest start of any unit of $s$: $L_s=\max_i (L_i+p_i)$ over inputs $i$ (0 if opening WIP covers the input)\\
+$T_s$ & shortest downstream chain of processing minutes after $s$ finishes: $T_s=\min_c (p_c+T_c)$ over consumers $c$ (0 where the output is sold); processing only, no setup\\
+$lb(s,j),\ ub(s,j)$ & proven lower and upper bound on $S[s,j]$; $ub=H-T_s-p_s$\\
+$M$ and $M_g$ & $M$ is a big-M constant in a row (minutes or money); $M_g$ is the machine count. They are unrelated\\
+$q$ & supply unit of a node (index in $r$, $sv$, $ex_q$); $ex_q$ is 1 if $q$ exists (built or opening WIP)\\
+$k$ & unit index of a consumer in $r[i,q,c,k]$\\
+$d$ & product; $\mathrm{price}(d)$ unit price, $\mathrm{demand}_d$ market demand\\
+$\mathrm{cost}(s)$, $\mathrm{init}$, $\mathrm{fixed}$ & purchase cost of a raw unit at station $s$; opening cash; fixed expense per started week\\
+$e$, $S_e$, $a_e$ & purchase event (a built unit of a raw-buying station); its start minute; its existence indicator\\
+\bottomrule\end{tabular}
+\end{frame}
+
+\begin{frame}{Notation (2 of 2): decision variables, indices and money symbols}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{3.2cm}p{2.6cm}p{5.6cm}@{}}\toprule Decision variable & Type, unit & Index set\\\midrule
+$a[s,j]$ & binary & stations $s$, units $j<U_s$\\
+$S[s,j]$, $Z=S+p_s$ & continuous, minutes & same; $Z$ is derived, not a variable\\
+$x[u,v]$ & binary & ordered pairs of units of one group\\
+$xs[v]$, $xt[v]$ & binary & units $v$ of one group\\
+$r[i,q,c,k]$ & binary & supply unit $q$ of node $i$, consumer unit $(c,k)$ where a choice exists\\
+$sv[i,q,d]$ & binary & supply unit $q$ of node $i$, product $d$\\
+$y[\mathrm{sale},e]$, $z[p,e]$ & binary & sale, purchase $p$, purchase event $e$\\\bottomrule\end{tabular}
+\vspace{2mm}
+
+\begin{tabular}{@{}p{3.2cm}p{8.4cm}@{}}\toprule Money symbols & Meaning\\\midrule
+$R$ & revenue: $\sum \mathrm{price}(d)\,sv$ (money)\\
+$C_{\mathrm{raw}}$ & cost of raw units bought: $\sum \mathrm{cost}(s)\,a$ (money); $P$ is kept for profit\\
+$P(D)$ & profit for a horizon of $D$ days: $R-C_{\mathrm{raw}}-\mathrm{fixed}$\\\bottomrule\end{tabular}
+
+\vspace{2mm}Parameters (fixed data): $p_s,\sigma_g,M_g,H,\mathrm{price},\mathrm{demand},\mathrm{cost},\mathrm{init},\mathrm{fixed},wip_i,\mathrm{coef}$. Derived constants: $U_s,L_s,T_s,lb,ub$ and every big-M. Everything in the first table is decided by the solver.
+\end{frame}
+
+\begin{frame}{Sets and indices}
+\begin{columns}[T]\begin{column}{.52\textwidth}\footnotesize
+\begin{tabular}{@{}p{2.1cm}p{5cm}@{}}\toprule Symbol & Definition\\\midrule
+$s$ & a station (one processing step of one product)\\
+$g(s)$ & its machine group; $M_g$ identical machines\\
+$j=0..U_s{-}1$ & the $j$-th producible unit of station $s$\\
+$U_s$ & most units of $s$ worth making, proved from demand, WIP and capacity\\
+$p_s$ & processing minutes per unit of $s$\\
+$\sigma_g$ & setup minutes of group $g$, paid on a switch\\
+$L_s$ & earliest start of any unit of $s$ (longest chain of processing upstream)\\ $T_s$ & shortest downstream chain of processing minutes after $s$ finishes; 0 where the output is sold\\
+$\mathrm{coef}_{i,c}=1$ & units of input $i$ per unit of $c$ (one in every Goldratt case)\\\bottomrule\end{tabular}\end{column}
+\begin{column}{.44\textwidth}\footnotesize
+\begin{itemize}
+\item Stations are in topological order along the BOM, so material only flows forward.
+\item Same-station units are interchangeable; the model uses this to remove symmetric relabellings.
+\end{itemize}\end{column}\end{columns}
+\par{\scriptsize $U_s$: explode demand through the BOM, net out opening WIP, cap by machine capacity, then two consistency passes. Toy LR1, $H=62$: $U=11$, the optimum.}
+\symfoot{$s$ station, $g$ group, $M_g$ machines, $U_s$ unit cap, $p$ processing, $\sigma$ setup.}
+\end{frame}
+
+\begin{frame}{Decision variables (1 of 2): production and sequencing}
+\small\begin{tabular}{@{}p{3.3cm}p{8cm}@{}}\toprule Symbol & Meaning\\\midrule
+$a[s,j]\in\{0,1\}$ & the $j$-th unit of station $s$ is made\\
+$S[s,j]\ge0$ & start minute of that unit; it completes at $Z=S+p_s$\\
+$x[u,v]\in\{0,1\}$ & on one machine of the group, unit $v$ runs immediately after $u$\\
+$xs[v],xt[v]\in\{0,1\}$ & $v$ is the first / last job on its machine's route\\\bottomrule\end{tabular}
+\vspace{1mm}
+\begin{columns}[T]\begin{column}{.62\textwidth}\footnotesize
+\begin{itemize}
+\item Arcs are pooled: identical machines share one arc set per group, with at most $M_g$ route starts open. The feasible schedules are the same, with about $M_g$ times fewer variables.
+\item Pooled equals explicit machine indexing: time increases along arcs, so arcs decompose into at most $M_g$ chains, one per machine.
+\item $xs$, $xt$ exist because a machine's route needs a defined first and last job: each made unit has exactly one incoming arc ($xs$ or $x$) and one outgoing arc ($xt$ or $x$), the number of starts in a group is at most $M_g$, and the first job on a machine pays its setup through $xs$. They sit in no objective term; they only fix the sequence.
+\end{itemize}\end{column}
+\begin{column}{.34\textwidth}\begin{tikzpicture}[x=.75cm]
+\node[mc](st) at (0,0){START};\node[nd](v1) at (1.3,0){$v_1$};\node[nd](v2) at (2.4,0){$v_2$};\node[nd](v3) at (3.5,0){$v_3$};\node[mc](en) at (4.8,0){END};
+\draw[ar](st)--(v1) node[midway,above,font=\tiny]{xs};\draw[ar](v1)--(v2);\draw[ar](v2)--(v3);\draw[ar](v3)--(en) node[midway,above,font=\tiny]{xt};
+\end{tikzpicture}\end{column}\end{columns}
+\fnote{These four families are every production and sequencing decision for the whole horizon: yes/no choices plus one continuous start time per unit.}
+\symfoot{$a$ unit built, $S$ start, $x$ arc, $xs/xt$ route start/end.}
+\end{frame}
+
+\begin{frame}{Decision variables (2 of 2): routing, sales, cash}
+\small\begin{tabular}{@{}p{3.3cm}p{8cm}@{}}\toprule Symbol & Meaning\\\midrule
+$r[i,q,c,k]\in\{0,1\}$ & supply unit $q$ of node $i$ feeds consumer unit $(c,k)$; present only where a real choice exists (several consumers, or the node is also sold)\\
+$sv[i,q,d]\in\{0,1\}$ & this supply unit is sold as product $d$\\
+$y[\mathrm{sale},e]\in\{0,1\}$ & the sale's revenue has landed by purchase event $e$\\
+$z[p,e]\in\{0,1\}$ & purchase $p$ has been paid by purchase event $e$\\\bottomrule\end{tabular}
+\begin{itemize}
+\item Why the consumer index $k$ in $r$: ``$q$ reaches unit $k$ only if $Z_q\le S[c,k]$'' is an order relation between two specific units; dropping $k$ needs one indicator per $(q,k)$ pair again. Measured: sequencing arcs $x$ dominate the model, not $r$.
+\item $y,z$ exist because the solver does not know in advance which money events precede which; they are carried only where cash can bind.
+\end{itemize}
+\fnote{Single-consumer, never-sold nodes need no routing variable: with coefficient 1, unit $k$ of the consumer takes supply unit $k$ of its input.}
+\symfoot{$r$ feeds, $sv$ sold, $y$ sale counted by $e$, $z$ purchase made by $e$.}
+\end{frame}
+
+\begin{frame}{The objective}
+\[\max\ R-C_{\mathrm{raw}}-\mathrm{fixed},\qquad R=\sum_{(i,q,d)}\mathrm{price}(d)\,sv[i,q,d],\quad C_{\mathrm{raw}}=\sum_{(s,j)}\mathrm{cost}(s)\,a[s,j]\]
+\begin{itemize}
+\item For every finished unit sold add its price; for every raw unit bought subtract its cost; once, subtract the week's fixed expense.
+\item Machine time, setups and idle minutes do not appear directly. Time matters through the constraints: a schedule that wastes time buys, makes and sells less, which appears as lower revenue.
+\item The 12,056 ceiling is this formula at ``sell everything, buy only what is needed'': the best value before any timing constraint is applied.
+\end{itemize}
+\fnote{\textbf{Lexicographic refinement} (after profit is maximised): first minimise total setup duration, then a production-flow measure (time-weighted WIP, unused production, closing inventory), each stage subject to the previous stage's value. Machine utilisation is not an objective.}
+\symfoot{$R$ revenue, $C_{\mathrm{raw}}$ raw purchases, fixed weekly charge.}
+\end{frame}
+
+\begin{frame}{Profit $P(D)$ for a horizon of $D$ days}
+\[P(D)=\underbrace{\sum \mathrm{price}(d)\,sv}_{\text{revenue of units sold by }H}-\underbrace{\sum \mathrm{cost}(s)\,a}_{\text{raw units bought}}-\mathrm{fixed}(D),\qquad H=480\,D\text{ minutes}\]
+\begin{itemize}
+\item One MILP per horizon. Each $D$ is solved independently: $H$ changes the unit counts $U_s$, the start windows and the big-M constants. Nothing is scaled down from the five-day schedule and no ceiling quantities are imposed as targets.
+\item Everything is decided together: which units exist ($a$), start times ($S$), routes ($x$), matching ($r$), sales ($sv$), purchase timing.
+\item The horizon constraint is conditional: $S_v\le H-T_s-p_s$ binds only for units that exist.
+\item Cash is checked at every purchase event: opening cash + completed sales $-$ purchases $\ge 0$; a sale completing at the same instant counts first.
+\end{itemize}
+\fnote{Conventions. Fixed expense is charged in full per started week (20,000 for every $D$ from 1 to 5), so it moves the profit level and not the schedule. Terminal condition: zero salvage; leftover stock earns nothing, every purchase is charged, only completed sales count. This is conservative.}
+\symfoot{$P(D)$ profit, $D$ days, $H$ minutes, $sv$ sold, $a$ built.}
+\end{frame}
+
+\begin{frame}{Constraint 1: existence, ordering, start window}
+\[a[s,j]\le a[s,j-1],\quad S[s,j]\ge S[s,j-1],\quad lb(s,j)\le S[s,j]\le ub(s,j),\quad ub=H-T_s-p_s\]
+\begin{itemize}
+\item Units fill the queue in order (no unit 5 without unit 4) and start times are non-decreasing down the queue.
+\item Each unit has its own earliest and latest start window, proved from the data before the model is built.
+\end{itemize}
+\vspace{1mm}
+\begin{itemize}
+\item Why: same-station units are interchangeable, so without ordering the solver would spend effort on thousands of identical relabellings.
+\item The window is a variable bound, not a conditional constraint; this is what makes every tightened big-M later in the deck valid.\item $L_s=\max_i(L_i+p_i)$ over inputs, 0 if opening WIP covers the input; $T_s=\min_c(p_c+T_c)$ over consumers, 0 where the output is sold. Both count processing minutes only.\end{itemize}
+\symfoot{$lb,ub$ start bounds, $L_s$ earliest start, $T_s$ downstream minutes, $H$ horizon.}
+\end{frame}
+
+\begin{frame}{Constraint 2a: machine pooling, the M-cut}
+\[S[s,j]\ge S[s,j-M_g]+p_s-M\,(1-a[s,j])\]
+\begin{itemize}
+\item With $M_g$ machines, among any $M_g{+}1$ queued units two must share a machine, so unit $j$ cannot start before unit $j-M_g$ has finished.
+\item Why: without it one station could run more units at once than it has machines.
+\item Only the forward direction is sound: existence is nested downward ($a[s,j]=1$ forces every earlier unit to exist), so no link in the chain $j, j-M_g,\dots$ is relaxed away.
+\end{itemize}
+\textbf{Big-M switch} (the same switch appears in constraints 3, 4 and 6).
+\begin{itemize}
+\item Purpose: the row must bind only when the unit exists. $a=1$: the row binds. $a=0$: the row is slack.
+\item Value here: $M=ub(s,j-M_g)+p_s-lb(s,j)$, floored at 0; it is $H$ when tightening is off. If $M=0$ the row is not created.
+\item $M$ is a time constant of the row. It is unrelated to $M_g$, the machine count.
+\end{itemize}
+\symfoot{$M_g$ machines, $M$ big-M, $a$ unit built, $lb,ub$ start bounds.}
+\end{frame}
+
+\begin{frame}{Constraint 2b: chain bound and group-capacity cut}
+\begin{itemize}
+\item \key{Chain bound.} Chaining the M-cut down to the first units gives an earliest start by queue position: $S[s,j]\ge L_s+\lfloor j/M_g\rfloor\,p_s$ whenever unit $j$ is built. The chain is sound because existence is nested downward: $a[s,j]=1$ forces every earlier unit to exist, so each link is active.
+\item It is the machine term of the readiness floor. The floor is the maximum of four terms (the earliest start $L_s$, this chain, the first-unit setup, and material) and is applied as a variable bound on $S$, with units that cannot exist fixed off.
+\item The mirror latest-finish bound is not valid: $a[s,k]=1$ does not force unit $k+M_g$ to exist.
+\end{itemize}
+\textbf{Capacity cut} (valid, no schedule is removed): all units of a group run inside the window $[t_1,t_2]=[\min L_s,\ \max(H-T_s)]$, so
+\[\textstyle\sum_v p_v\,a[v]\le M_g\,(t_2-t_1).\]
+It links the unit counts of stations that share machines and only tightens the relaxation. Setup time is left out, so the cut stays valid.
+\symfoot{$L_s$ earliest start, $T_s$ downstream minutes, $M_g$ machines, $p_v$ processing, $t_1,t_2$ window ends.}
+\end{frame}
+
+\begin{frame}{Constraint 3: material matching}
+\textbf{Ordered nodes} (one consumer, never sold, coef 1): unit $k$ of $c$ takes supply unit $k$ of its input.
+\[a[c,k]\le a[i,k],\qquad Z[i,k]\le S[c,k]\quad(\text{no variable needed})\]
+\textbf{Routed nodes} (several consumers, or also sold):
+\[\sum_q r[i,q,c,k]=a[c,k],\quad \sum(\text{uses of }q)\le ex_q,\quad r=1\Rightarrow Z(q)\le S[c,k]\]
+\begin{itemize}
+\item A unit is consumed only if it exists and has finished before its consumer starts; each supply unit is used at most once.
+\item Why ordered matching is exact (exchange argument): both queues are time-ordered, so matching the $k$-th consumer to the $k$-th supply unit cannot be beaten.
+\item Routing stays a variable elsewhere because which product a shared unit feeds is an economic choice (different prices), not symmetry.
+\end{itemize}
+\symfoot{$r$ feeds, $ex_q$ supply unit exists, $Z$ completion, $S$ start, $wip_i$ opening stock.}
+\end{frame}
+
+\begin{frame}{Constraint 4: sequencing arcs, each machine's route}
+\[S[v]\ge\sigma_g-M(1-xs[v]),\qquad S[v]\ge S[u]+p_u+\sigma(u,v)-M(1-x[u,v])\]
+\[\sigma(u,v)=0\text{ same station, else }\sigma_g\]
+Flow conservation for every unit $v$ of group $g$:
+\[xs[v]+\textstyle\sum_u x[u,v]=a[v],\qquad xt[v]+\sum_w x[v,w]=a[v],\qquad \sum_v xs[v]\le M_g\]
+\begin{itemize}\footnotesize
+\item Each built job has exactly one predecessor (another job through $x$, or a route start through $xs$) and one successor (a job through $x$, or a route end through $xt$). An unbuilt job has no arcs. At most $M_g$ routes start.
+\item The route start pays $\sigma_g$ through $xs$. An arc between different stations pays $\sigma_g$; a same-station arc pays nothing.
+\item Example, one machine: A1 $\to$ A2 $\to$ B1 uses $xs[A1]$, $x[A1,A2]$, $x[A2,B1]$, $xt[B1]$. A1 $\to$ A2 is the same station, no setup. A2 $\to$ B1 changes station and needs $\sigma_g$. Idle time between jobs is slack in $S[v]\ge S[u]+p_u+\sigma(u,v)$.
+\item Idle time is allowed and adds no setup; a changeover needs $\sigma_g$ between the two jobs.
+\item No sub-tour elimination is needed: time strictly increases along every arc, so a cycle is impossible.
+\end{itemize}
+\symfoot{$xs/xt$ route start/end, $x$ arc, $\sigma_g$ setup, $M_g$ machines, $M$ big-M.}
+\end{frame}
+
+\begin{frame}{Constraint 5: sales and use-once}
+\[\sum_{i,q}sv[i,q,d]\le \mathrm{demand}_d,\qquad \sum(\text{uses of supply unit }q)\le ex_q\]
+\begin{itemize}
+\item Never sell more than the market takes; never use the same physical unit twice (consumed, sold, or still held).
+\item \key{Formulation efficiency.} A supply-side ``demand cut'' $\sum_{d,q}sv[i,q,d]\le wip_i+\sum_j a[i,j]$ is the sum of the per-unit use-once rows above. It is implied by them, adds no strength to the relaxation, and is removed.
+\item Also removed: cash-ordering indicators $y,z$ that can never be 1 (a sale that cannot precede event $e$ is never created).
+\end{itemize}
+\fnote{Design rule: every row must earn its place; if existing rows already imply it, it is removed.}
+\symfoot{$sv$ sold, $ex_q$ supply unit exists, $wip_i$ opening stock, $y,z$ cash-order indicators.}
+\end{frame}
+
+\begin{frame}{Constraint 6: cash, checked at every purchase event}
+A purchase event $e$ is a built unit $(s,j)$ of a raw-buying station; $S_e$ is its start, and the purchase is charged at $S_e$. For every $e$:
+{\footnotesize\[\mathrm{init}+\sum\mathrm{price}\cdot y[\mathrm{sale},e]-\sum\mathrm{cost}\cdot z[p,e]\ \ge\ -M_{c,e}(1-a_e),\qquad M_{c,e}=\max\bigl(0,\textstyle\sum\text{possible purchases}-\mathrm{init}\bigr)\]}
+A final row (cash\_final) also subtracts the fixed expense.
+\begin{itemize}\scriptsize
+\item $y[\mathrm{sale},e]$: the revenue of a sold supply unit is counted at $e$. $y\le sv$; $Z_q-S_e\le M_{\mathrm{sale}}(1-y)$, so $y=1$ only if the unit completed by $S_e$. Revenue enters with a plus sign.
+\item $z[p,e]$: purchase $p$ was made by $S_e$. $S[p]-S_e+M_z z+M_z(1-a[p])\ge\delta$ with $\delta=0.001$, so $z$ is forced to 1 when $p$ is built and starts at or before $S_e$.
+\item Ties: sales are counted first; purchases starting at $S_e$ count. $y,z$ are not created when impossible or when cash cannot bind.
+\item Why per event and not only at the end: an end-of-week check accepts plans that go negative mid-week. Toy LR3: with 40 opening cash the true optimum is 800, while an aggregate-cash model returns 880.
+\item When opening cash covers every possible purchase, the per-event rows cannot bind and are dropped.
+\end{itemize}
+\symfoot{$y,z$ indicators, $e$ event, $S_e$ its start, $a_e$ built, $M_{c,e}$ cash big-M.}
+\end{frame}
+
+\begin{frame}{Wait time and setup time at a switchover}
+Each start time $S[c,k]$ is bounded below by three floors at once: the machine route (previous unit finished, setup paid), material readiness ($Z(q)\le$ the start of production), and the M-cut (an earlier same-station unit has freed a machine).
+\begin{itemize}\small
+\item Material readiness is a lower bound on the start, not a gate: the model states what any valid schedule must satisfy, and the solver places every start at or above the largest floor.
+\item \key{Per-unit MILP and simulator.} Setup starts at machine assignment and material is checked at production start, so setup may overlap the material wait. Example: machine free at 20, setup 5, material at 35 gives $S\ge\max(25,35)=35$. If material is ready at 22, $S\ge25$.
+\item \key{M8, executor, repair and verifier.} M8 allows setup to overlap the material wait, like the per-unit rule. The executor and the verifier read the same rule when replaying an M8 plan. The stored week result (12,056) was produced under the stricter rule (setup starts with the job, after material exists; the example gives production at 40); every schedule valid under it is also valid when setup may overlap the wait.
+\item \key{M2} has no timing and no setup.
+\end{itemize}
+\symfoot{$S$ start, $Z$ completion, $q$ supply unit, $k$ consumer unit index.}
+\end{frame}
+
+\begin{frame}{The two routes compared}
+\scriptsize\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}p{2.1cm}p{5.9cm}p{4.3cm}@{}}\toprule & Route 2: M8 schedule solver + repair (with the M2 bound) & Route 1: per-unit MILP\\\midrule
+Output & M2: a proven upper bound (ceiling, not a schedule). M8: a slot plan; the schedule is M8's sequences replayed by the cash-safe repair dispatcher, or the greedy dispatcher, and verified & A timed schedule with a solver proof of optimality\\
+Sequencing, setups, machines & M2 pools them (one minute budget per group; setup once per station used). M8 sequences slots; the repair dispatcher, executor and verifier enforce timing & Exact: one arc set per group, setup per changeover\\
+Material timing & M2: quantity only. M8: producer-to-consumer flow timing & Exact unit-to-unit matching\\
+Cash timing & M2: one aggregate row. M8: whole horizon only. Repair and verifier: every purchase event & Exact at every purchase event\\
+Proof & Verified plan profit equals the M2 bound (Params-390 from 3.25 days: 12,056) & Branch and bound; 14 toy cases\\
+Scale & M2 in seconds; M8 2,486 s for the week; repair about 1 s & Toys 0.1 to 312 s; the plant is out of reach (about 5,600 units, over 7 million arcs)\\\bottomrule\end{tabular}
+\begin{itemize}\scriptsize
+\item The ceiling maximises the same objective over a larger feasible set, so its optimum is a proven upper bound, not a plan. The reported ceiling is the tightened aggregate model (per-station unit ceilings from demand explosion, capacity windows, release-time cuts).
+\item Where timing or mid-horizon cash binds (LR3, LR6, LR8), the ceiling is strictly above the true optimum. In Route 2 the greedy dispatcher alone reaches 12,056 at the full week in 0.15 s and 2,640 at three days; the three-day best known plan, 9,862, uses the M8 sequence.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The two routes: approach, relaxations, challenges, benefits}
+\scriptsize\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}p{1.9cm}p{5.3cm}p{5.5cm}@{}}\toprule & Route 1: per-unit MILP (exact) & Route 2: schedule solver (M8) + cash-safe repair\\\midrule
+Approach & Every unit and every machine route is a decision; start times are continuous. SCIP branch and bound proves optimality of the schedule it returns. & The slot (GLSP) MILP chooses the machine order and the quantity per slot. The order is replayed by the cash-safe repair dispatcher, which delays starts until every purchase is affordable, and the independent verifier checks the result. The profit is compared with the M2 upper bound.\\
+Relaxations & None in the model: timing, material and cash are exact. The LP relaxation and big-M switching are used inside the solver only, to prove bounds. & Slot setup may overlap the wait for material. Flows between slots are continuous. Cash is checked over the whole horizon only, so the plan is repaired afterwards. M8 is not exact on the toys; its role is to supply the sequence.\\
+Challenges & Size: Params-390 has about 5{,}600 units and over 7 million arcs, out of reach even at a short horizon. Solve time grows quickly with the horizon. & Repair can lower the profit (LR13, $H=64$: 1{,}020 from M8, 930 after replay, 935 per-unit optimum). The value is optimal only when the verified profit equals the M2 bound. M8 needed 2{,}486 s for the Params-390 week.\\
+Benefits & A timed schedule with a solver proof. Cash is exact at every purchase. It grades the other route on the 14 toy cases. & Reaches plant scale. Params-390 (from 3.25 days) gives a verified plan equal to the M2 bound, 12{,}056. Repair takes about 1 s.\\\bottomrule\end{tabular}
+\begin{itemize}\scriptsize
+\item M2 (aggregate model) is the upper bound for both routes: one minute budget per machine group, one aggregate cash row. It is a ceiling, not a schedule.
+\item The Co-Pilot panel shows the upper bound, then the best verified plan across the routes for the same horizon (a tie goes to Route 1, which can be proven).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What is relaxed, and what is not}
+\begin{columns}[T]\begin{column}{.48\textwidth}\textbf{Relaxed (inside the solver only)}
+\begin{itemize}
+\item LP relaxation: binaries temporarily fractional, giving a provable upper bound on any schedule's score. Used to prove, not to approximate.
+\item Big-M switching: ``active only if this arc is used''. Exact in the integer model, but it weakens the LP bound, which is why tightening matters.
+\end{itemize}\end{column}
+\begin{column}{.48\textwidth}\textbf{Never relaxed (the model itself)}
+\begin{itemize}
+\item No timing, material or cash constraint is approximated or dropped: every accepted solution is a physically and financially executable schedule.
+\item Optional reductions (--fix-cash, --prune-arcs) are exact presolve steps, re-validated on the full suite; they change speed, not the optimum.
+\end{itemize}\end{column}\end{columns}
+\vspace{3mm}The exact model is the statement of the problem. Relaxation is used only inside branch and bound, as a proving device.
+\end{frame}
+
+\begin{frame}{Tightening controls: exact, unconditional}
+\footnotesize\begin{tabular}{@{}p{2.8cm}p{7.5cm}p{1.2cm}@{}}\toprule Control & What it does (none changes the true optimum) & Status\\\midrule
+Material-readiness floor & Propagates BOM availability and station setup into each unit's earliest-start floor, as an unconditional variable bound; units whose floor exceeds their latest feasible start are fixed off. & core\\
+Tightened big-M & Replaces the global $H$ in every machine-arc, material and cash-sale big-M with the smallest valid value from the unit's own start window. & core\\
+--fix-cash & Pins the cash-ordering indicator for same-station purchase pairs whose order is forced by time. & opt-in\\
+--prune-arcs & Exact arc pruning from the same windows; removes a few percent of variables. & opt-in\\\bottomrule\end{tabular}
+\begin{itemize}\small
+\item Why the floor can be unconditional (dummy-extension lemma): take any feasible schedule and park every unused unit's $S$ at the horizon; each constraint involving it is relaxed by its own switch, so the floor never cuts the optimum.
+\item Why each big-M is valid: for $lhs\ge rhs-M(1-\mathrm{switch})$ the smallest valid $M$ is $rhs-\min(lhs)$ over the variable box, and the box holds every feasible point by the lemma.
+\end{itemize}
+\symfoot{$lb,ub$ start window, $M$ big-M, $H$ horizon.}
+\end{frame}
+
+\begin{frame}{Routing-safe windows: a bound must hold for every routing}
+\begin{columns}[T]\begin{column}{.58\textwidth}
+\begin{itemize}
+\item The big-M window uses the base lead time $L[v]$, not the material-propagated floor.
+\item Why: on a shared (diamond) node an early upstream unit can be routed to a different consumer. A floor computed along one consumer's chain is not valid across all schedules; $L[v]$ is valid for every routing.
+\item Toy LR12 stays in the suite as a guard for this class of bound.
+\item Same discipline as the forward-only M-cut: a bound is only as good as the schedules it still allows.\end{itemize}\vfill{\color{black!60}\tiny Symbols: $L[v]$ base lead time, $v$ unit.}\end{column}
+\begin{column}{.38\textwidth}\begin{tikzpicture}[x=1cm,y=.8cm]
+\node[nd](a) at (0,1){A};\node[nd](b) at (0,-1){B};\node[nd,fill=orange!40](c) at (1.6,0){C};\node[nd](d) at (3.2,1){D};\node[nd](e) at (3.2,-1){E};
+\draw[ar](a)--(c);\draw[ar](b)--(c);\draw[ar](c)--(d);\draw[ar](c)--(e);
+\node[font=\scriptsize,align=center] at (1.6,-2){two chains converge on a shared station,\\then fan out to two products};
+\end{tikzpicture}\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Where the model's size lives}
+\begin{columns}[T]\begin{column}{.5\textwidth}\small
+\begin{tabular}{@{}lrr@{}}\toprule Variable family & Count ($H{=}120$) & Share\\\midrule Sequencing arcs $x$ & 1,033,544 & 89.5\%\\ Material routing $r$ & 112,351 & 9.7\%\\ Everything else & 8,961 & 0.8\%\\\bottomrule\end{tabular}
+\begin{itemize}\small
+\item An exact ``who runs before whom'' model with different processing times needs a decision per pair of jobs sharing a machine: quadratic growth that no exact reformulation removes.
+\item Reductions must therefore target the arc block; trimming $r$ was investigated and is not worthwhile.
+\end{itemize}\end{column}
+\begin{column}{.46\textwidth}
+\begin{itemize}
+\item $U_s$ per station is proved from data (demand explosion, WIP, capacity, two consistency passes), so the job count is as small as the data allows.
+\item Closed-form variable counts match the built model exactly on 7 toy cases, in every category ($a,x,r,sv,xs,xt,y,z,S$).
+\end{itemize}\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Branch and bound: how a proven optimum is obtained}
+\begin{columns}[T]\begin{column}{.58\textwidth}
+\begin{enumerate}
+\item \key{Relax:} allow binaries to be fractional and solve the LP; this gives an upper bound no schedule can beat.
+\item \key{Branch:} split on a fractional variable; repeat per node, pruning any node whose bound cannot beat the best schedule found (the incumbent).
+\item \key{Prove:} incumbent = best bound, so no undiscovered schedule is better.
+\end{enumerate}\vspace{4mm}\end{column}
+\begin{column}{.38\textwidth}\begin{tikzpicture}[x=1cm,y=.8cm,font=\scriptsize]
+\node[mc](r) at (1.6,1.5){LP bound 890};\node[mc](a) at (0,0){bound 840};\node[mc](b) at (3.2,0){bound 890};\node[mc](c) at (3.2,-1.4){incumbent 800};
+\draw[ar](r)--(a);\draw[ar](r)--(b);\draw[ar](b)--(c);\node at (0,-.8){pruned: bound $\le$ incumbent};
+\end{tikzpicture}\end{column}\end{columns}
+\begin{itemize}
+\item Gap = (bound $-$ incumbent)/bound. Zero gap means proven optimal; a positive gap is a bracket [incumbent, bound] that contains the true optimum.
+\item The bound's quality is set mostly by the big-M constants. With window-tight big-Ms, setup cases that branched for hundreds of nodes close at the root node (LR2, LR8).
+\item LR3 (cash): the remaining gap is primal (strong dual, weak incumbent); the lever is a warm start, not more tightening.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Lexicographic objectives: profit first, then setup and flow}
+\begin{columns}[T]
+\begin{column}{.31\textwidth}\textbf{Stage 1: profit}\\Maximise revenue $-$ purchases $-$ fixed. The objective the model is built around.\end{column}
+\begin{column}{.31\textwidth}\textbf{Stage 2: total setup}\\Among all maximum-profit schedules, minimise total setup duration. Linear in $xs$, $x$.\end{column}
+\begin{column}{.31\textwidth}\textbf{Stage 3: production flow}\\Then minimise time-weighted WIP, unused production and closing inventory: rewards late release (drum-buffer-rope), penalises output nobody uses.\end{column}\end{columns}
+\begin{itemize}
+\item Each stage is subject to the previous stage's value (money and setups are integers, so the tolerance is exact); a stage that hits its time budget keeps its incumbent and is reported as not proven.
+\item Excluded on purpose: machine utilisation and completion-time sums, which push non-bottleneck stations to produce early, against flow.
+\item Measured on toys: LR13 minimum total setup 5 with WIP-time 0; LR11 minimum setup 8; LR6 setup 0.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The final approach end to end: what each component establishes}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,node distance=3mm,
+ bx/.style={draw,rounded corners=1pt,minimum width=2.1cm,minimum height=1cm,align=center}]
+\node[bx](p){Plant data\\Params file};
+\node[bx,right=of p](a){1 Plan\\aggregate bound\\(SCIP, seconds)};
+\node[bx,right=of a](b){2 Sequence\\greedy or supplied};
+\node[bx,right=of b](c){3 Execute\\event replay};
+\node[bx,right=of c](d){4 Verify\\independent checker};
+\node[bx,right=of d](e){5 Compare\\executed = bound?};
+\draw[ar](p)--(a);\draw[ar](a)--(b);\draw[ar](b)--(c);\draw[ar](c)--(d);\draw[ar](d)--(e);
+\node[bx,below=7mm of b,minimum width=5.5cm](m){Per-unit MILP (exact model): proves small and timing-bound cases;\\the reference for every control};
+\draw[ar,dashed](b.south)--(m.north) node[midway,right]{provider};\draw[ar,dashed](m.east)-|(e.south) node[near start,above]{proof};
+\end{tikzpicture}
+\begin{itemize}\small
+\item \key{Equal values: optimal.} When the executed, verified profit equals the bound, optimality is proven under the stated model conventions with no large MILP in the loop (Params-390 from 3.25 days).
+\item \key{Otherwise a bracket:} the report is the executed profit, the proven bound and the gap, never a single unproven number.
+\item No time-indexed variables anywhere: stages 1 and 2 have no time variables; stage 3 is a simulator that evaluates a finished schedule.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Toy suite: root bound, optimum and solve time (core model, 100 s budget)}
+\scriptsize\setlength{\tabcolsep}{4pt}
+\begin{columns}[T]\begin{column}{.48\textwidth}
+\begin{tabular}{@{}lrrr@{}}\toprule Case & Root LP & Optimum & Time (s)\\\midrule
+LR1 base & 890 & 880 & 7\\ LR2 setup & 840 & 800 & 14\\ LR3 cash & 890 & 800\textsuperscript{$\dagger$} & $>$100\\ LR4 fanout & 450 & 450 & 0\\ LR5 coef & 990 & 990 & 10\\ LR6 sell-or-continue & 595 & 595 & 0\\ LR7 rates & 345 & 300 & 0\\ LR8 diamond cash & 590 & 540 & 9\\\bottomrule\end{tabular}\end{column}
+\begin{column}{.48\textwidth}
+\begin{tabular}{@{}lrrr@{}}\toprule Case & Root LP & Optimum & Time (s)\\\midrule
+LR8 rich cash & 590 & 590 & 1\\ LR9 edge & 1,170 & 1,170 & 1\\ LR10 wip & 720 & 720 & 0\\ LR11 changeover & 540 & 540 & 0\\ LR12 setup diamond & 1,248 & 1,248 & 12\\ LR13 multi setup cash & 1,190 & 1,190 & 0\\ LR14 deep diamond & 708 & 708\textsuperscript{$\ddagger$} & $>$100\\\bottomrule\end{tabular}\end{column}\end{columns}
+\begin{itemize}\footnotesize
+\item Root LP equals the optimum on 10 of 15 scenarios (LR4, LR5, LR6, LR8 rich, LR9 to LR14); elsewhere branching closes the gap.
+\item $\dagger$ LR3: optimum 800 proven in long runs (about 500 s with the cash-fixing option, 621 s in another run); inside the 100 s budget the incumbent is weak while the bound (890) is sound.
+\item $\ddagger$ LR14: the bound 708 is already the optimum; the 100 s run keeps a weak incumbent (590), and the 200 s baseline run proves 708 in 128 s.
+\item Source: v6 validation regression table (core configuration, 100 s limit), kept as docs/V6\_regression\_table.md.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Results: 14 toy cases, each proven optimal over its own horizon}
+\begin{columns}[T]\begin{column}{.55\textwidth}\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{2.6cm}p{3.2cm}rr@{}}\toprule Case & Stresses & H (min) & Opt.\\\midrule
+LR1 base & flow + precedence & 62 & 880\\ LR2 setup & changeovers & 60 & 800\\ LR3 cash & binding cash & 62 & 800\\ LR4 fanout & routing binaries & 40 & 450\\ LR5 coef & 3-input convergence & 50 & 990\\ LR6 sell-or-continue & sale vs consume & 40 & 595\\ LR7 rates & 2 raws + fixed exp. & 30 & 300\\ LR8 diamond cash & convergence, cash (rich 590) & 45 & 540\\ LR9 edge & loss chains rejected & 60 & 1,170\\ LR10 wip & opening WIP & 30 & 720\\ LR11 changeover & setup economics & 45 & 540\\ LR12 setup diamond & setups + cash & 90 & 1,248\\ LR13 multi setup cash & coef-1, cash binds & 78 & 1,190\\ LR14 deep diamond & deep BOM + setups & 80 & 708\\\bottomrule\end{tabular}\end{column}
+\begin{column}{.42\textwidth}\footnotesize
+\begin{itemize}
+\item Count: 14 toy cases; LR8 is run at two cash levels, so 15 scenarios, all with independently derived optima and no disagreements. 13 of 15 close inside a 100 s budget; LR14 is proven in 128 s on the baseline run, LR3 only in long runs.
+\item Each optimum confirmed three ways: the per-unit model, an independent replay checker, and hand derivation; plus a time-indexed cross-check for non-setup cases.
+\item The C++ port reproduces LR1 880, LR6 595, LR10 720, LR13 1,190 (SCIP 10.0); LR8 and LR12 matched Python in the earlier run.
+\item 39 solvable random instances $\times$ 5 configurations: zero profit mismatches.
+\end{itemize}\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Plan horizon versus proven-optimum horizon}
+\small
+\begin{columns}[T]\begin{column}{.5\textwidth}
+\textbf{Two different horizons}
+\begin{itemize}
+\item \key{Plan horizon.} The Co-Pilot plans one week: 2,400 min (5 days of 480 min). Plants P101, P312, P350 run two weeks (4,800 min).
+\item \key{Proven-optimum horizon.} The per-unit MILP is solved to optimality on each toy at a short horizon (30 to 90 min, table on the previous slide). The plant has none at full per-unit scale.
+\item The two profits are therefore not comparable. A proven optimum, e.g.\ 880 for LR1 over 62 min, does not make the one-week plan profit (38,240 for LR1) a proven optimum.
+\item The one-week bound is the objective of the aggregate model (M2). For LR11 to LR14 it equals the proven optimum (540, 1,248, 1,190, 708).
+\end{itemize}\end{column}
+\begin{column}{.46\textwidth}
+\textbf{What the Co-Pilot panel shows}
+\begin{itemize}\footnotesize
+\item Upper bound: the M2 aggregate model (SCIP), per plant.
+\item Route 1, per-unit MILP (toys): exact schedule over the short horizon with its solve time. Budget for new runs: 600 s by default, or the plant's M8 solve time for an equal-budget comparison (2,486 s for Params-390).
+\item Route 2, M8 schedule solver + cash-safe repair (G50at80 only): profit 12,056 equals the bound; lowest cash 8,916; finish at minute 1,544; replay verified. The schedule is M8's machine order replayed by the cash-safe repair and verified; the order itself is not proven optimal. M8 ran in strict mode (setup starts with the job; pre-setup not accounted for).
+\item Otherwise ``not solved yet'' and the solve command. The browser builds no schedule of its own.
+\end{itemize}\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Walk-through: LR13, a whole proof in one small case}
+\begin{columns}[T]\begin{column}{.5\textwidth}
+\begin{tikzpicture}[x=1.15cm,y=.7cm,font=\scriptsize]
+\node[nd](r) at (0,0){A0};\node[nd](a3) at (1.7,0){A3};\node[nd](a6) at (3.4,0){A6};\node[mc](d) at (5.1,0){A10};
+\draw[ar](r)--(a3);\draw[ar](a3)--(a6);\draw[ar](a6)--(d);
+\node[align=center] at (0,-1.2){raw\\cost 5};\node[align=center] at (1.7,-1.2){proc 3\\setup 2};\node[align=center] at (3.4,-1.2){proc 5\\setup 3};\node[align=center] at (5.1,-1.2){demand 14\\price 90};
+\end{tikzpicture}\\[1mm]
+\footnotesize Horizon $H=78$, opening cash 10, no fixed expense, every coefficient 1; one A6 machine. The demand (sale) node A10 is on the last grid row, the only row where the simulator sells.
+\end{column}
+\begin{column}{.47\textwidth}\footnotesize
+\begin{itemize}
+\item Time: first A6 input ready at $2+3=5$; the A6 setup (3) runs during that wait; then $14\times5=70$ back-to-back, so the shortest full-demand horizon is 75. At $H=74$ only 13 units fit (1,105); $H=78$ leaves 3 minutes of slack.
+\item Cash: the first raw unit (5) must be affordable. With opening cash 5 or more the optimum is 1,190; with less than 5 nothing can be bought (profit 0). Minimum cash seen $=0$.
+\end{itemize}\end{column}\end{columns}
+\begin{itemize}\small
+\item Proven optimum 1,190: revenue $14\times90=1{,}260$, raw $14\times5=70$. Model, independent replay and hand derivation agree (dual bound 1,190, minimum cash 0). Re-checked for this deck with the per-unit model: $H=74$ gives 13 units, $H=75$ and $H=78$ give 14; cash 5 gives 1,190 at $H=78$, cash 4 gives 0.
+\item Lexicographic stage 2: the optimum is reachable with total setup 5 (a single A6 machine plus one A3 setup).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{A solved schedule: LR13 at its shortest full-demand horizon ($H=75$)}
+\centering\includegraphics[height=.62\textheight]{fig_lr13.png}
+\begin{itemize}\footnotesize
+\item The A6 machine is the bottleneck: its setup runs while it waits for the first A3 output, then 14 jobs of 5 minutes run back to back (minutes 5 to 75).
+\item Two A3 machines feed it; each pays its setup once, and raw units are bought only when an A3 job starts, so cash never goes below zero.
+\item Proven optimum 1,190; at $H=74$ the same model returns 13 units (1,105).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The full plant, per horizon: upper bound and best known plan}
+\begin{columns}[T]\begin{column}{.5\textwidth}\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrl@{}}\toprule Min & Days & Upper bound & Best known & Status\\\midrule
+480 & 1 & $-5{,}514$ & $-9{,}432$ & gap; 114 sold\\ 960 & 2 & 4,316 & $-631$ & gap; 165 sold\\ 1,440 & 3 & 12,056 & 9,862 & gap 18.2\%\\ 1,560 & 3.25 & 12,056 & 12,056 & plan = bound\\ 1,920 & 4 & 12,056 & 12,056 & plan = bound\\ 2,400 & 5 & 12,056 & 12,056 & plan = bound\\\bottomrule\end{tabular}\end{column}
+\begin{column}{.46\textwidth}\small
+\begin{itemize}
+\item At 1 day the plant loses money (even the bound is negative); at 2 days the bracket spans zero.
+\item From 3.25 days the best known plan reaches 12,056: all 391 units sold, cash never below 8,916, every schedule passing the independent verifier (label: best known).
+\item Fastest full delivery: no schedule finishes before minute 1,416 (machine-load bound); the best sequence found finishes at 1,544, within 9.0\% of it.
+\end{itemize}\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{The full plant: what each number is}
+\scriptsize
+\begin{itemize}
+\item \key{Upper bound} (e.g.\ 12,056): proven, from the tightened aggregate model in the final pipeline; solves in seconds.
+\item \key{Best known plan} (e.g.\ 9,862 at 3 days, $-9{,}432$ at 1 day): not a MILP incumbent. An optimised sequence is pruned and replayed to the horizon, hill-climbed, then re-verified machine by machine by an independent checker. The short-horizon sequence comes from the slot-MILP of the earlier M8 model (flagged as borrowed in the pipeline's ledger); the best fully self-contained schedule is lower ($-11{,}936$ at 1 day).
+\item \key{Per-unit solver bound at full scale:} does not exist yet. Model size is set by demand, not by the horizon: about 5,600 units and over 7 million sequencing arcs at any $H$ from 1 to 3 days (cash-timing layer about 4.3M binaries). A monolithic solve runs out of memory.
+\item \key{Three-day figures.} 9,862: horizon planner, with the week's quota and the borrowed M8 sequence, pruned, cash-pulled, replayed, hill-climbed and verified; 331 of 391 sold. 12,056: the M2 ceiling at 1,440 min, an upper bound and not a schedule. $-2{,}508$: an earlier diagnostic from the plain pipeline at 1,440 min, in which M2 gave the full-demand quota of 391 and 341 were sold; superseded by 9,862.\item \key{M2 bounds by horizon} (G50at80, $D=1,2,3,5$): $-5{,}514$, 4,316, 12,056, 12,056. Default Params-390 plant (10,976): $-6{,}706$, 3,115, 10,892, 10,976. M8 and the per-unit model were not run at $D=2$ or $D=3$. The stored M8 week result is strict (setup starts with the job; conservative).\item \key{Three outcomes at 3 days:} 9,862 is optimal, 12,056 is attainable, or the optimum lies between. This is the makespan question: if all demand can finish within 1,440 min the answer is 12,056; the minimum is bracketed at [1,416, 1,544].
+\item \key{Bound hygiene.} A preliminary time-grid model (M3/M4) reported a 3-day bound of 6,951 that a feasible 8,956 schedule beat: the bound of a restricted model bounds that model only.
+\end{itemize}
+On the toys all three numbers exist and coincide (solver bound = incumbent = hand derivation; LR13: $14\times90-14\times5=1{,}190$). Next lever: a warm-started or decomposed per-unit solve, and a restricted-neighbourhood SCIP run per horizon, to produce a solver bound.
+\end{frame}
+
+\begin{frame}{What the three-day schedule sells: the capacity-constrained product mix}
+\begin{columns}[T]\begin{column}{.5\textwidth}\centering\includegraphics[width=\textwidth]{fig_mix.png}\end{column}
+\begin{column}{.46\textwidth}\small
+\begin{itemize}
+\item 331 of 391 units sold. Shortfall only in A (72 sold of 100), E (68 of 95) and G (45 of 50); B, F, H, D and C are served in full (the four highest-priced products B, F, H, D among them).
+\item The binding machine-group capacity (the drum) decides which demand is left unserved; it is derived by the model, not imposed.
+\item This mix is the executed schedule behind the 9,862 best known value at 3 days; the upper bound 12,056 assumes all 391 units.
+\end{itemize}\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Simulator and Co-Pilot alignment}
+\small
+\begin{columns}[T]\begin{column}{.55\textwidth}
+\begin{itemize}
+\item \key{Setup semantics.} Setup time is read from the machine-group configuration only, in the Python and C++ loaders; the simulator's per-node values are kept equal to it. First use of a station and every station switch pay the group setup; staying pays zero.
+\item \key{Readiness is a floor, not a gate.} In the per-unit model, the simulator and M8 a machine may arrive early and run its setup during the material wait. The stored week plan was produced under the stricter rule, which stays valid.
+\item \key{Sale node on the last row.} The simulator sells only on the last grid row: demand node A10 for LR12 and LR13, A12 for LR14.
+\item \key{Latest-start bound.} $ub=H-T_s-p_s$ removes only units that could never reach a sale by $H$; deleting such a unit keeps any schedule feasible.
+\end{itemize}\end{column}
+\begin{column}{.42\textwidth}
+\textbf{Machine colours (simulator palette, by group index)}\\[1mm]
+\footnotesize\begin{tabular}{@{}cll@{}}\toprule Group & Colour & Panel name\\\midrule 0 & blue & Blue-1, Blue-2, \dots\\ 1 & cyan & Cyan-1, \dots\\ 2 & red & Red-1, \dots\\ 3 & pink & Pink-1, \dots\\ 4 & brown & Brown-1, \dots\\\bottomrule\end{tabular}\\[1mm]
+Groups 5 and 6 would be green and grey. The Co-Pilot machine playbook uses the same colours and names.
+\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Limits and utilisation per station: Params-310, $H=120$ min}
+\scriptsize
+\begin{columns}[T]\begin{column}{.5\textwidth}
+\textbf{Per station $s$} (machines $m_g$, run time $p_s$, input coefficient $a$, opening WIP $w_s$)
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item Lead $L_s=\max_i\{0$ if $w_i\ge a_i$, else $L_i+p_i\}$.
+\item Tail $T_s=0$ if $s$ feeds a sale, else $\min_c(p_c+T_c)$.
+\item Station cap $U_s=\min\{m_g\lfloor (H-L_s-T_s)/p_s\rfloor,\ \text{demand ceiling}_s\}$, then $U_s\le\lfloor (U_i+w_i)/a_i\rfloor$ and $U_s\le\sum_c a_cU_c+\text{demand}$.
+\end{itemize}
+\textbf{Per machine group $g$}
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item Window $W_g=\max_{s\in g}(H-T_s)-\min_{s\in g}L_s$.
+\item Drum limit $\sum_{s\in g}(p_su_s+\text{setup}_s\,y_s)\le m_gW_g$, with $u_s\le U_sy_s$.
+\item Flow: $\sum_c a_cu_c+\text{sold}_s\le u_s+w_s$; sold $\le$ demand.
+\end{itemize}
+\textbf{Utilisation}
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item $n_s=\text{quota}_s+\sum_c a_cn_c$ (quota = units the upper-bound plan sells at $s$ within $H$); WIP credited: $n_s\leftarrow\max(0,n_s-w_s)$ at each station, in the same pass.
+\item Load$_g=\sum_{s\in g}p_sn_s$; avail$_g=m_gH$; $U_g=\text{load}_g/\text{avail}_g$. Setups and waiting are excluded.
+\end{itemize}
+\end{column}
+\begin{column}{.48\textwidth}
+\textbf{Why 6 units: blue group (C5, E5, F5), 1 machine}\\
+$T=15,15,17$ and $L=0$ give $W=120-15=105$. F5: $14u+15\le105$ gives $u=6$ ($6\cdot14+15=99$; $u=7$ needs 113). Demand is 40 F10, so the bound plan sells 6 F9.\\[1mm]
+\textbf{Units traced back:} F9 6 $\to$ F7 6 $\to$ F5 6 $\to$ F3 $\max(0,6-10)=0$ (WIP 10), so F2, F1 are 0.\\[1mm]
+\textbf{U table ($H=120$)}\\[0.5mm]
+\setlength{\tabcolsep}{2.5pt}\begin{tabular}{@{}lrrrrr@{}}\toprule Group & Avail. & No WIP & U & WIP cr. & U\\\midrule
+blue (1) & 120 & 84 & 70.0\% & 84 & 70.0\%\\
+cyan (2) & 240 & 90 & 37.5\% & 0 & 0.0\%\\
+red (2) & 240 & 132 & 55.0\% & 60 & 25.0\%\\
+pink (2) & 240 & 162 & 67.5\% & 42 & 17.5\%\\\bottomrule\end{tabular}\\[1mm]
+Pink, no WIP: F7 $6\cdot7$ + F3 $6\cdot20=162$. With WIP: F3 is 0, leaving F7, 42. The bound-plan load column ($Q_s\cdot p_s$, $Q$ = units made) equals the WIP-credited column here.\\[1mm]
+Full demand (40 F10, 40 A10, 50 D10) would need blue 2{,}260 min of 120 (1{,}883\%), so a short horizon is read against the plan's units, not the demand.
+\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Limits (1 of 2): the M8 sequences}
+\begin{itemize}
+\item M8's cash constraint covers the whole horizon only, so its schedules are not guaranteed cash-feasible. On Params-390 its schedule fell to $-2{,}872$ and was repaired by delaying starts, then replay-verified. The real simulator has not been run on it.
+\item M8 chooses its own product mix (its own demand-based ceilings, no M2 quota). The greedy pipeline and the horizon planner take M2's full-week quota, so their short-horizon mix is not necessarily globally optimal.
+\item M8 has one mode: a slot's setup may overlap the wait for material and flows between slots are continuous (fractional); cash is checked over the whole horizon only. Every M8 plan is replayed through the cash-safe executor and the independent verifier. The stored week result (12,056) was produced earlier under the stricter rule (setup starts with the job); a schedule valid under that rule is also valid under the current one, it is replay-verified, and it equals the M2 bound 12,056. The current mode has not been run at week scale. On the toys it matches the per-unit optimum on LR12 H=90 and LR13 H=60/75/78 and reaches 708 on LR14 H=80 (about 93 s). On LR13 H=64 its value is 1,020, the M2 value, from a plan that needs cash of $-50$ at t=2; the cash-safe replay of that plan gives 930 against the per-unit optimum 935.
+\item M8 is not an exact solver on the toys (LR4 510 against 450, LR6 560 against 505); its role is to supply sequences.
+\item M8 and the per-unit model were not run at $D=2$ or $D=3$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Limits (2 of 2) and next steps}
+\begin{columns}[T]\begin{column}{.48\textwidth}\textbf{Caveats}
+\begin{itemize}
+\item The full plant does not solve as one exact model: the cash-timing layer (about 4.3M binaries) is the bottleneck; the three-day answer is a bracket [9,862, 12,056].
+\item Plant value 12,056: a verified plan equals the proven upper bound 12,056, so it is optimal under the stated conventions; the printed reports call this ``certified''.
+\item Machine breakdowns are not modelled (availability treated as 100\%).
+\item All accounting conventions are the project's own; the toy optima confirm internal consistency across methods.
+\end{itemize}\end{column}
+\begin{column}{.48\textwidth}\textbf{Next steps}
+\begin{itemize}
+\item Warm-start the solver with the pipeline's greedy schedule (a MIP start): LR3's signature (strong dual bound, weak incumbent) is what a warm start addresses.
+\item Produce a solver bound for the plant by decomposition or a restricted-neighbourhood run.
+\end{itemize}\textbf{Software}
+\begin{itemize}
+\item Proofs: SCIP 10.0 (headers v10.0.2) through PySCIPOpt 6.3.0. Only the C++ port needs a SCIP installation (steps in CPP\_Model/README.md); the simulator, Co-Pilot, Python code and reports do not.
+\end{itemize}\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Conclusions and next steps}
+\begin{columns}[T]\begin{column}{.48\textwidth}\textbf{What is established}
+\begin{itemize}
+\item An exact per-unit MILP with no time grid: model size follows demand, not the horizon.
+\item Proven optima on all 14 toy cases (15 scenarios), cross-checked by replay, hand derivation and a C++ port.
+\item Full plant: best known plan 12,056 with proven upper bound 12,056 from 3.25 days (optimal under the stated conventions); 3 days bracketed at [9,862, 12,056]; 1 and 2 days bracketed, negative or near zero.
+\item Fastest full delivery bracketed at [1,416, 1,544] minutes.
+\end{itemize}\end{column}
+\begin{column}{.48\textwidth}\textbf{What remains}
+\begin{itemize}
+\item A solver-generated bound at full scale (warm-started or decomposed per-unit solve).
+\item A schedule search targeted at each short horizon to raise the executed lower bound.
+\item Closing-stock credit and breakdown availability as model extensions.
+\end{itemize}\end{column}\end{columns}
+\fnote{Every claim in this deck is tagged as proven, bracketed or best known; a bracket is always reported with both ends.}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{itemize}
+\item \key{One idea:} every unit is a distinct job with a continuous start time; machines follow routes through their jobs; material is matched unit to unit; cash is checked at every purchase.
+\item \key{One objective:} profit = revenue $-$ purchases $-$ fixed, refined by total setup and production flow.
+\item \key{Six constraint families,} each an exact floor with a stated reason; nothing in the model is approximate.
+\item \key{Exact tightening} (readiness floors, box-derived big-Ms) brought the LP bound to the optimum on the toy suite: 14 toy cases (15 scenarios) proven optimal, confirmed three ways plus a C++ port.
+\item \key{Plan versus proof:} the Co-Pilot plans one week; optimality is proven over each toy's own short horizon.
+\item \key{Full plant:} best known plan 12,056 with a proven upper bound of 12,056, reached from 3.25 days; fastest delivery bracketed within 9\% of a proven floor.
+\end{itemize}
+\vspace{3mm}\centering\textbf{Thank you}\\\small Every number in this deck is reproducible from the project suite (see VERIFY.md).
+\end{frame}
+\end{document}

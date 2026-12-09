@@ -1,0 +1,29 @@
+RUN LIST: checks not run in this package. Run from the project root. Needs: pip install pyscipopt
+M8 has one mode (setup may overlap the wait for material; continuous flows). Every run is cold, then the plan is replayed
+through the cash-safe executor and the verifier. Each run prints one JSON line: status, objective_profit, gap, seconds, replay.
+
+1. Toys (about 2 minutes in total)
+   python Final_Model/run_m8.py --params Toy_Test_Models/Params-LR12_setup_diamond.json --horizon 90 --slots greedy --time 300
+   python Final_Model/run_m8.py --params Toy_Test_Models/Params-LR13_multi_setup_cash.json --horizon 78 --slots greedy --time 300
+   python Final_Model/run_m8.py --params Toy_Test_Models/Params-LR14_deep_diamond.json --horizon 80 --slots greedy --time 300
+   Measured here: LR12 optimal 1248; LR13 H=78 optimal 1190 (H=60: 935, H=75: 1190); LR14 optimal 708 after about 93 s. All three equal the per-unit optima, verifier PASS.
+   LR13 H=64 (--horizon 64): M8 optimal 1020, the M2 value. That plan needs cash of -50 at t=2, so it is not a runnable schedule; its cash-safe replay gives 930 against the per-unit optimum 935.
+
+2. Week on Params-390 G50at80, cold (not run in this mode; optional)
+   python Final_Model/run_m8.py --params data/Params-390_G50at80.json --horizon 2400 --slots stored --time 2700 --out data/m8_week.json
+   --slots stored uses the 652-slot budget of the stored run (rebuilt from data/m8_full_result.json); it prints "total 652" first.
+   Earlier cold runs of the stricter rule ended at the time limit with no feasible plan (652 slots, 2,770 s; 988 slots, 7,335 s). The current mode may do the same; a time-limit result is not a failure and not a proof.
+   The stored 12,056 result and the Co-Pilot panel stay valid either way: the plan was produced under the stricter setup rule, which is also valid under the current one, and it is replay-verified and equals the M2 bound.
+
+3. Open points on the toys (not pass/fail)
+   LR4 H=40 (Params-LR4_fanout.json): M8 510 against per-unit 450, cash-safe replay 370. LR6 H=40 (Params-LR6_sell_or_continue.json): M8 560 with default slots (595 to 630 with larger budgets, gap open) against per-unit 505. Cause not found; cash is not the cause on LR4.
+
+Not run: M8 and the per-unit model at D=2 and D=3. Warm start is not used.
+
+4. New unsolved test plants (Toy_Test_Models/): Params-LR16_reentrant.json (one machine group serves two levels of one chain, tight cash) and Params-365_variant.json (Params-360 layout with new demand, prices, costs). Load either in simulator.html: the Co-Pilot shows "not solved yet". Then:
+   python Copilot/_make_brains.py Params-LR16_reentrant.json --minutes 60 --m8-limit 300 --per-unit-limit 900       (about 25 s)
+   python Copilot/_make_brains.py Params-365_variant.json --days 2 --m8-limit 120 --per-unit-limit 60             (up to about 20 min at the default caps; add --per-unit-limit 60 --m8-limit 120 to shorten)
+   Reload the page and load the file again. Measured here: LR16 at 60 min: M2 bound 1,180, per-unit optimal 1,180 (19 s), M8 optimal 1,180 (default slots, 0.6 s), replay 1,180, lowest cash 16, verifier PASS. With --slots greedy the M8 value is also 1,180 but the cash-safe replay gives -60 (nothing sells); the command therefore uses default slots for small plants.
+   Params-365_variant: M2 bound over 1 day -4,410, over 2 days -1,145 (week: 5,470). M8 (80 s cap, 2 days) ended at the time limit with a replayed profit of -6,760, far from the bound; at 1 day (40 s) no plan. Per-unit over 1 day (20 s cap): no plan. Params-390 at 1 day: M2 -5,514, M8 no plan in 85 s, per-unit no plan in 20 s. The default caps were not run to their end on these large plants.
+
+5. Demo plants without solutions (folder 'untested files demo'): python Copilot/_make_brains.py Params-D1_two_products_shared.json (likewise D2 and D3, seconds to a minute; D4 and D5 are mid size and may stop at the time caps; add --per-unit-limit 60 --m8-limit 120 to shorten).

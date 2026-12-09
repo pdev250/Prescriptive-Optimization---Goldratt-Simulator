@@ -1,0 +1,68 @@
+{
+ "case": "LR6_sell_or_continue",
+ "H": 40.0,
+ "status": "optimal",
+ "gap": 0.0,
+ "solve_s": 0.1,
+ "objective": 595.0,
+ "profit": 595.0,
+ "revenue": 685.0,
+ "raw": 90.0,
+ "fixed": 0.0,
+ "fixed_rule": "inherited: one full week's fixed expense per started week",
+ "opening_cash": 10000.0,
+ "cash_low": 9930.0,
+ "closing_cash": 10595.0,
+ "check_ok": true,
+ "machines": {
+  "0-0": [
+   {
+    "s": "A3",
+    "n": 9,
+    "start": 0.0,
+    "end": 36.0,
+    "setup": 0.0
+   }
+  ],
+  "1-0": [
+   {
+    "s": "A6",
+    "n": 9,
+    "start": 3.0,
+    "end": 40.0,
+    "setup": 0.0
+   }
+  ],
+  "2-0": [
+   {
+    "s": "A9",
+    "n": 8,
+    "start": 16.0,
+    "end": 40.0,
+    "setup": 0.0
+   }
+  ]
+ },
+ "buys": [
+  {
+   "raw": "A0",
+   "qty": 9,
+   "cost": 90.0,
+   "first": 0.0
+  }
+ ],
+ "sold": [
+  {
+   "product": "A10",
+   "price": 80.0,
+   "demand": 600.0,
+   "sold": 8
+  },
+  {
+   "product": "B10",
+   "price": 45.0,
+   "demand": 2.0,
+   "sold": 1
+  }
+ ]
+}

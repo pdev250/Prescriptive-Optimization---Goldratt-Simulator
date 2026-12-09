@@ -1,0 +1,218 @@
+{
+ "case": "LR5_coef",
+ "H": 50.0,
+ "status": "optimal",
+ "gap": 0.0,
+ "solve_s": 47.6,
+ "objective": 990.0,
+ "profit": 990.0,
+ "revenue": 1320.0,
+ "raw": 330.0,
+ "fixed": 0.0,
+ "fixed_rule": "inherited: one full week's fixed expense per started week",
+ "opening_cash": 10000.0,
+ "cash_low": 9730.0,
+ "closing_cash": 10990.0,
+ "check_ok": true,
+ "machines": {
+  "0-0": [
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 0.0,
+    "end": 3.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 3.0,
+    "end": 5.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 3,
+    "start": 5.0,
+    "end": 14.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 3,
+    "start": 14.0,
+    "end": 20.0,
+    "setup": 0.0
+   },
+   {
+    "s": "C3",
+    "n": 1,
+    "start": 20.0,
+    "end": 22.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 22.0,
+    "end": 24.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 24.0,
+    "end": 27.0,
+    "setup": 0.0
+   },
+   {
+    "s": "C3",
+    "n": 2,
+    "start": 27.0,
+    "end": 31.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 2,
+    "start": 31.0,
+    "end": 37.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 37.0,
+    "end": 39.0,
+    "setup": 0.0
+   },
+   {
+    "s": "C3",
+    "n": 1,
+    "start": 39.0,
+    "end": 41.0,
+    "setup": 0.0
+   }
+  ],
+  "0-1": [
+   {
+    "s": "C3",
+    "n": 1,
+    "start": 0.0,
+    "end": 2.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 2,
+    "start": 2.0,
+    "end": 6.0,
+    "setup": 0.0
+   },
+   {
+    "s": "C3",
+    "n": 2,
+    "start": 6.0,
+    "end": 10.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 10.0,
+    "end": 13.0,
+    "setup": 0.0
+   },
+   {
+    "s": "C3",
+    "n": 1,
+    "start": 13.0,
+    "end": 15.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 16.0,
+    "end": 18.0,
+    "setup": 0.0
+   },
+   {
+    "s": "C3",
+    "n": 1,
+    "start": 18.0,
+    "end": 20.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 20.0,
+    "end": 23.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 23.0,
+    "end": 25.0,
+    "setup": 0.0
+   },
+   {
+    "s": "C3",
+    "n": 2,
+    "start": 25.0,
+    "end": 29.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 2,
+    "start": 29.0,
+    "end": 37.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 37.0,
+    "end": 39.0,
+    "setup": 0.0
+   }
+  ],
+  "1-0": [
+   {
+    "s": "A6",
+    "n": 11,
+    "start": 4.0,
+    "end": 48.0,
+    "setup": 0.0
+   }
+  ],
+  "2-0": [
+   {
+    "s": "A9",
+    "n": 11,
+    "start": 28.0,
+    "end": 50.0,
+    "setup": 0.0
+   }
+  ]
+ },
+ "buys": [
+  {
+   "raw": "A0",
+   "qty": 33,
+   "cost": 330.0,
+   "first": 0.0
+  }
+ ],
+ "sold": [
+  {
+   "product": "A10",
+   "price": 120.0,
+   "demand": 600.0,
+   "sold": 11
+  }
+ ]
+}

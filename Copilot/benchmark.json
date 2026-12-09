@@ -1,0 +1,167 @@
+[
+ {
+  "case": "LR1_base",
+  "H": 62,
+  "opt": 880,
+  "balance": 780,
+  "finish": 880,
+  "drum": 780,
+  "copilot": 880,
+  "best_rule": "finish",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR2_setup",
+  "H": 60,
+  "opt": 800,
+  "balance": 800,
+  "finish": 800,
+  "drum": 800,
+  "copilot": 800,
+  "best_rule": "balance",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR3_cash",
+  "H": 62,
+  "opt": 800,
+  "balance": 780,
+  "finish": 780,
+  "drum": 780,
+  "copilot": 780,
+  "best_rule": "balance",
+  "recover_pct": 97.5
+ },
+ {
+  "case": "LR4_fanout",
+  "H": 40,
+  "opt": 450,
+  "balance": 450,
+  "finish": 450,
+  "drum": 450,
+  "copilot": 450,
+  "best_rule": "balance",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR5_coef",
+  "H": 50,
+  "opt": 990,
+  "balance": 870,
+  "finish": 990,
+  "drum": 870,
+  "copilot": 990,
+  "best_rule": "finish",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR6_sell_or_continue",
+  "H": 40,
+  "opt": 595,
+  "balance": 550,
+  "finish": 550,
+  "drum": 550,
+  "copilot": 550,
+  "best_rule": "balance",
+  "recover_pct": 92.4
+ },
+ {
+  "case": "LR7_rates",
+  "H": 30,
+  "opt": 300,
+  "balance": 300,
+  "finish": 300,
+  "drum": 300,
+  "copilot": 300,
+  "best_rule": "balance",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR8_diamond_cash",
+  "H": 45,
+  "opt": 540,
+  "balance": 520,
+  "finish": 520,
+  "drum": 520,
+  "copilot": 520,
+  "best_rule": "balance",
+  "recover_pct": 96.3
+ },
+ {
+  "case": "LR9_edge",
+  "H": 60,
+  "opt": 1170,
+  "balance": 1170,
+  "finish": 1170,
+  "drum": 1170,
+  "copilot": 1170,
+  "best_rule": "balance",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR10_wip",
+  "H": 30,
+  "opt": 720,
+  "balance": 720,
+  "finish": 720,
+  "drum": 720,
+  "copilot": 720,
+  "best_rule": "balance",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR11_changeover",
+  "H": 45,
+  "opt": 540,
+  "balance": 440,
+  "finish": 540,
+  "drum": 440,
+  "copilot": 540,
+  "best_rule": "finish",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR12_setup_diamond",
+  "H": 90,
+  "opt": 1248,
+  "balance": 1128,
+  "finish": 1248,
+  "drum": 1128,
+  "copilot": 1248,
+  "best_rule": "finish",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR13_multi_setup_cash",
+  "H": 78,
+  "opt": 1190,
+  "balance": 1190,
+  "finish": 1190,
+  "drum": 1190,
+  "copilot": 1190,
+  "best_rule": "balance",
+  "recover_pct": 100.0
+ },
+ {
+  "case": "LR14_deep_diamond",
+  "H": 80,
+  "opt": 708,
+  "balance": 558,
+  "finish": 558,
+  "drum": 558,
+  "copilot": 558,
+  "best_rule": "balance",
+  "recover_pct": 78.8
+ },
+ {
+  "case": "390_G50at80",
+  "H": 2400,
+  "opt": 12056,
+  "balance": 12056,
+  "finish": -29999,
+  "drum": 12056,
+  "copilot": 12056,
+  "best_rule": "balance",
+  "recover_pct": 100.0
+ }
+]

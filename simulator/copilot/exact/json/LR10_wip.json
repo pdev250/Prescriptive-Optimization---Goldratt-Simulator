@@ -1,0 +1,92 @@
+{
+ "case": "LR10_wip",
+ "H": 30.0,
+ "status": "optimal",
+ "gap": 0.0,
+ "solve_s": 0.1,
+ "objective": 720.0,
+ "profit": 720.0,
+ "revenue": 800.0,
+ "raw": 80.0,
+ "fixed": 0.0,
+ "fixed_rule": "inherited: one full week's fixed expense per started week",
+ "opening_cash": 10000.0,
+ "cash_low": 9980.0,
+ "closing_cash": 10720.0,
+ "check_ok": true,
+ "machines": {
+  "0-0": [
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 0.0,
+    "end": 4.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 3,
+    "start": 4.0,
+    "end": 22.0,
+    "setup": 0.0
+   }
+  ],
+  "0-1": [
+   {
+    "s": "B3",
+    "n": 1,
+    "start": 0.0,
+    "end": 4.0,
+    "setup": 0.0
+   },
+   {
+    "s": "A3",
+    "n": 1,
+    "start": 4.0,
+    "end": 7.0,
+    "setup": 0.0
+   },
+   {
+    "s": "B3",
+    "n": 2,
+    "start": 13.0,
+    "end": 21.0,
+    "setup": 0.0
+   }
+  ],
+  "1-0": [
+   {
+    "s": "A6",
+    "n": 4,
+    "start": 7.0,
+    "end": 27.0,
+    "setup": 0.0
+   }
+  ],
+  "2-0": [
+   {
+    "s": "A9",
+    "n": 8,
+    "start": 0.0,
+    "end": 30.0,
+    "setup": 0.0
+   }
+  ]
+ },
+ "buys": [
+  {
+   "raw": "A0",
+   "qty": 8,
+   "cost": 80.0,
+   "first": 0.0
+  }
+ ],
+ "sold": [
+  {
+   "product": "A10",
+   "price": 100.0,
+   "demand": 600.0,
+   "sold": 8
+  }
+ ]
+}
