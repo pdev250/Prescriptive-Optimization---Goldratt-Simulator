@@ -47,7 +47,7 @@
 
 \noindent\textbf{What this document is.} This is a complete, self-contained account of the project, weighted
 deliberately toward the \emph{final deliverable} --- the per-unit (non-time-indexed) MILP that is the
-own methodology. It is meant to be \textbf{the single report of record}: the earlier formulations that were tried
+project's own methodology. It is meant to be \textbf{the single report of record}: the earlier formulations that were tried
 and set aside are collected here too (Part~\ref{part:history} and Section~\ref{sec:deadends}), so nothing else need
 be kept alongside it --- just weighted toward the final model rather than the dead-ends. It folds in the latest
 round of work (26 November): four exact tightening levers, a routing-safe big-$M$ window design, two new stress-test
@@ -1032,7 +1032,7 @@ of a station on a machine and every station switch pay the group setup, staying 
 A lexicographic driver (\texttt{lexi.py}) optimises profit first, then total setup duration, then a
 production-flow measure (time-weighted WIP, unused production, closing inventory, completion times), each stage
 subject to the previous stage's value. The pre-tightening formulation is frozen as
-\texttt{unit\_model\_reference.py} for A/B validation; the full revision record is \texttt{CHANGELOG\_v6.md},
+\texttt{unit\_model\_reference.py} for A/B validation; the full revision record is \texttt{docs/CHANGELOG\_v6.md},
 with proofs in \texttt{docs/V6\_Math\_Review.md}.
 
 \section{Big-M Tightening: the Lever That Mattered}
@@ -1198,7 +1198,7 @@ python Per_Unit_Model/run_lr_suite.py --fix-cash --unit-time 700
 The headline is \code{LR3\_cash}, the project's oldest loose end. The 25 November handoff logged it stuck at 720
 after 900 seconds, ``unexplained.'' It was never wrong --- only \emph{under-tightened}, exactly as the literature
 predicts for big-$M$ formulations. The tightened big-$M$ closes it: \textbf{800, proven optimal}, in about 500 seconds on
-a clean run. Every other case solves in seconds to low minutes (LR14, the deepest diamond, in about 170). Three
+a clean run. Every other case solves in seconds to low minutes (LR14, the deepest diamond, around 170 here, though this case shows real run-to-run solve-time variability --- see \code{VERIFY.md}). Three
 independent methods agree on each optimum (the per-unit model, the independent replay, and hand derivation; for
 non-setup cases the time-indexed cross-check too), which is why the suite is trusted.
 
@@ -1302,8 +1302,13 @@ The per-unit model and its driver were ported from Python to C++ (\code{CPP\_Mod
 directly. This is worth stating precisely, because it is often misunderstood: SCIP is a single C library, and
 PySCIPOpt is only a thin Python wrapper around that same library. The port therefore does not swap one solver for
 another --- it removes the Python layer from \emph{model construction} while the identical SCIP engine performs the
-actual search. The port reproduces every result of the Python model on all fifteen toy cases (plus a new
-complexity-frontier case, \code{LR14}), and it builds natively on Windows through the MSYS2/MinGW toolchain.
+actual search. As originally validated, the port reproduced every result of the Python model on all fifteen toy cases,
+including \code{LR14}; it builds on Windows via a manual MSYS2 UCRT64 toolchain setup (the Makefile targets
+Linux/macOS only --- see \code{CPP\_Model/README.md}). \textbf{Status (as of this report):} the Python
+per-unit model (\code{Per\_Unit\_Model/run\_unit\_lr.py}) is the main, validated deliverable; this C++ port is a
+secondary, build-speed-only extension. On retest, not every one of the matches above reproduced exactly ---
+node counts and solve times vary under SCIP's own run-to-run non-determinism --- and the port is not under
+active, ongoing validation against Python going forward.
 
 What the port buys is build speed, and only build speed. Measured on the same machine and the same SCIP build,
 with \code{-{}-build-only -{}-prune-arcs} (so the comparison isolates model construction from the solve):
@@ -1374,7 +1379,7 @@ LR14\_deep\_diamond    & 708    & 558   & 558   & 558   & \textbf{558}    & 78.8
 \end{tabular}
 \end{center}
 
-The co-pilot recovers \textbf{97.7\% of the reference value on average} across the 14 toy scenarios (proven optima) and the full plant (best-known value), and the exact optimum on the full plant. The
+The co-pilot recovers \textbf{97.7\% of the reference value on average} across the 14 toy scenarios (proven optima) and the full plant, matching the exact optimum there. The
 finding that makes this a genuine product rather than a single heuristic is that \emph{no single fixed rule is
 safe}: the ``finish'' rule is optimal on several small toys but \emph{loses} 29{,}999 on the full plant (it floods
 one line and starves the others); ``balance'' and ``drum'' are optimal on the plant but give up 19\% on

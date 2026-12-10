@@ -1,16 +1,16 @@
-# How to verify everything (about 30 minutes, most of it the C++ build)
+# How to verify everything (about 15 minutes for the Python/main-model steps; the C++ step, step 7, is optional and secondary)
 
 ## What is where
 
 | Folder | One line |
 |---|---|
-| `Reports/` | The two reports (PDF) -- `Goldratt_Final_Model_Report_v3.pdf` and `Goldratt_Master_Report.pdf` -- and the presentation deck `Goldratt_Presentation_Deck_v5.pdf` (source `.tex` and figures alongside; 47 slides, numbers match the reports and the app). Open `Goldratt_Final_Model_Report_v3.pdf` first, then `Goldratt_Master_Report.pdf` for the per-unit-model depth. |
+| `Reports/` | The two reports (PDF) -- `Goldratt_Final_Model_Report.pdf` and `Goldratt_Master_Report.pdf` -- and the presentation deck `Goldratt_Presentation_Deck.pdf` (source `.tex` and figures alongside; 47 slides, numbers match the reports and the app). Open `Goldratt_Final_Model_Report.pdf` first, then `Goldratt_Master_Report.pdf` for the per-unit-model depth. |
 | `simulator/` | The course simulator with the Co-Pilot panel. Open `simulator.html`. |
 | `Copilot/` | The standalone Co-Pilot page (`index.html`) and its benchmark. |
 | `Toy_Test_Models/` | The 14 toy scenarios (LR1 to LR14) with hand-derived answers. |
 | `data/` | The full plant scenario. |
 | `Per_Unit_Model/`, `Final_Model/`, `engine/` | The Python model, pipeline and shared code. |
-| `CPP_Model/` | The C++ port of the per-unit model. |
+| `CPP_Model/` | Secondary C++ port of the per-unit model -- optional, not validated to the same completeness as the Python model. |
 | `docs/` | Handover, changelog, formulation notes. Reference only. |
 
 Python steps need `pip install -r requirements.txt` once (or just `pip install pyscipopt`). Run every command from the folder that contains this file.
@@ -25,8 +25,12 @@ Python steps need `pip install -r requirements.txt` once (or just `pip install p
 6. **Per-unit MILP on toys (proven optima).**
    `python Per_Unit_Model/run_unit_lr.py --params Toy_Test_Models/Params-LR1_base.json --horizon 62 --time 60` gives 880.
    `python Per_Unit_Model/run_unit_lr.py --params Toy_Test_Models/Params-LR13_multi_setup_cash.json --horizon 78 --time 60` gives 1190.
-   LR14 (`--horizon 80 --time 250`) gives 708 in about three minutes.
-7. **C++ port (the only step that needs SCIP installed; steps 1-6 and 8 do not).** Install SCIP 10.0.x first (all proofs used SCIP 10.0, headers v10.0.2, via PySCIPOpt 6.3.0; install options for Windows, Linux and macOS are in `CPP_Model/README.md`, section "Installing SCIP"). Then `cd CPP_Model`, run `make` and `make smoketest` (Linux or MSYS2 on Windows; see `CPP_Model/README.md`). Expect objectives 880, 720 and 708 (the 708 case takes about three minutes; I checked 880 and 720 on this tree and 708 in the earlier build, not rerun here).
+   LR14 (`--horizon 80 --time 250`) is a known-hard case: on retest it did not reach 708 -- it hit the
+   time limit at 472.00 (50% gap) at 250s, and at 590.00 (20% gap) even at 500s. The dual bound stays
+   pinned at 708 (so that is the true optimum), but the primal side can't find/prove it in reasonable
+   time without a warm start (not built). Treat 708 as the known target value, not as something this
+   command currently reproduces -- do not re-claim "gives 708 in about three minutes" without rerunning it.
+7. **C++ port -- optional, secondary (the only step that needs SCIP installed; steps 1-6 and 8 do not).** Python (steps 1-6) is the main, validated model; this step is a build-speed extension, not validated for everything, and not kept under active test. Install SCIP 10.0.x first (all proofs used SCIP 10.0, headers v10.0.2, via PySCIPOpt 6.3.0; install options for Windows, Linux and macOS are in `CPP_Model/README.md`, section "Installing SCIP"). On Linux/macOS: `cd CPP_Model`, run `make` and `make smoketest`. On Windows, `make` does not work (the Makefile targets a Unix-style build only) -- instead follow the manual MSYS2 UCRT64 build steps in `CPP_Model/README.md` (one-time toolchain + import-library setup, then two g++ calls) to produce `unit_lr.exe`, and run that on the same cases. Expect objectives 880, 720 and 708 (the 708 case takes about three minutes; I checked 880 and 720 on this tree and 708 in the earlier build, not rerun here).
 8. **Reports.** Open both PDFs in `Reports/`. The final report's Co-Pilot table ends at LR14 and the plant; its recovery figure is 97.7%.
 
 ## Things to know

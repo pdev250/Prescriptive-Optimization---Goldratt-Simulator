@@ -1,4 +1,9 @@
-# CPP_Model — C++/SCIP port of the per-unit MILP
+# CPP_Model — C++/SCIP port of the per-unit MILP (secondary, not the main model)
+
+**Status: the Python per-unit model (`Per_Unit_Model/run_unit_lr.py`) is the main, validated
+deliverable. This C++ port is a secondary build-speed extension, not validated for everything,
+and is not under active test going forward -- treat the claims below as a snapshot of what was
+checked at the time, not a live guarantee (some did not reproduce on retest).**
 
 A from-scratch C++ port of `Per_Unit_Model/unit_model.py` (the non-time-indexed,
 per-unit MILP formulation) against SCIP's public C API, built to the same rule as

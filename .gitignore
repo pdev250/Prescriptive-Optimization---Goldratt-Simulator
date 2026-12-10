@@ -7,6 +7,8 @@ Reports/*.aux
 Reports/*.log
 Reports/*.out
 Reports/*.toc
+Reports/*.nav
+Reports/*.snm
 # Compiled binaries and scratch
 CPP_Model/unit_lr
 CPP_Model/unit_lr.exe

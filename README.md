@@ -3,7 +3,7 @@
 **Question:** given a working week (5 days, 480 min each), what is the most cash profit the
 Params-390 plant can make, and how fast could it deliver all demand?
 
-**Start here:** `VERIFY.md` (what each folder is, and the checks to run in order with the expected numbers), then `Reports/Goldratt_Final_Model_Report_v3.pdf` (method, results, limits) and `Reports/Goldratt_Master_Report.pdf` (the deeper per-unit-model writeup the final report draws on).
+**Start here:** `VERIFY.md` (what each folder is, and the checks to run in order with the expected numbers), then `Reports/Goldratt_Final_Model_Report.pdf` (method, results, limits) and `Reports/Goldratt_Master_Report.pdf` (the deeper per-unit-model writeup the final report draws on).
 
 ## Background and aim
 The Goldratt production simulator is a browser-based factory exercise. The user releases material, sets station release limits and assigns machines across a plant with several products, several stations and multiple routings, under demand, cost and capacity data in a scenario file. Product-mix and release decisions are normally made by hand, from bottleneck minutes and margins.
@@ -15,7 +15,7 @@ This project adds a prescriptive optimisation layer that reads the same scenario
 2. Implement and solve it in Python with PySCIPOpt. Delivered. Tested: LR1 H=62 gives 880 and LR13 H=78 gives 1,190, both proven optimal, in a clean copy of the folder.
 3. Validate on base cases, then on tighter ones. Delivered for the toys: 14 cases with hand-derived optima, each proven optimal over its own short horizon (30 to 90 min). For the full plant the aggregate bound and the verified schedule both give 12,056 for the full week (Params-390 G50 at 80). Three days is a bracket [9,862, 12,056], not closed. Exact per-unit solves are not available at full plant scale.
 4. Debug and improve the simulator (secondary). Partly: the Co-Pilot panel is added to the simulator and the load, verify and run paths are documented (`docs/CHANGELOG_v6.md`). Not tested here: the browser steps of `VERIFY.md` in a clean copy.
-5. Port the solver to C++. Delivered for model building (`CPP_Model/`, SCIP C API, reproduces 880, 720 and 708 on the toys). The solve itself is the same SCIP solve. Not re-run in the latest clean-copy check.
+5. Port the solver to C++ (secondary, not the main deliverable). Delivered for model building (`CPP_Model/`, SCIP C API) as a faster-build experiment alongside the Python model, which remains the validated, authoritative implementation. The C++ port is not validated to the same completeness as Python -- some of its documented numbers did not reproduce on retest (see `CPP_Model/README.md`'s status note) -- and it is not being tested further going forward.
 
 ## Scope and limits
 The plan is for one chosen horizon (default one week, 2,400 min). Results for different horizons are not comparable. The week figure 12,056 equals the upper bound, so it is optimal under the stated conventions (cash basis, fixed expense per started week, zero salvage, no breakdowns). Proven optima for the per-unit model exist for the toy cases only. The schedule solver (M8) works on a relaxed model with fractional flows between slots; its plans are replayed in whole units, cash-repaired and verified before they are reported.
@@ -35,8 +35,10 @@ see `Toy_Test_Models/README_LR_expected_answers.md` for the hand derivations and
 
 - **The method** (academic deliverable): the per-unit non-time-indexed MILP in `Per_Unit_Model/`,
   driven by `Final_Model/pipeline.py` (plan → sequence → execute → verify → certify).
-- **A C++ port** of that model (`CPP_Model/`) against SCIP's C API — builds large models 5–28× faster
-  than Python (build only; solve is identical).
+- **A secondary C++ port** of that model (`CPP_Model/`) against SCIP's C API — a build-speed experiment,
+  not the main deliverable. The Python per-unit model is the validated, authoritative implementation;
+  the C++ port is partially cross-checked against it but not validated for everything, and is not
+  under active test going forward.
 - **The Co-Pilot** (`Copilot/` + the panel inside `simulator/simulator.html`): opens any plant JSON
   and shows stored solve results: the M2 upper bound, Route 1 (per-unit MILP, toys) and Route 2
   (M2 + M8 + cash-safe repair, Params-390 G50at80), each labelled with its method, plus the M2
@@ -85,8 +87,11 @@ python Final_Model/pipeline.py --params data/Params-390_G50at80.json --horizon 1
 # per-unit MILP (toys solve to proven optimum; the real plant runs out of memory beyond small horizons)
 python Per_Unit_Model/run_unit_lr.py --params Toy_Test_Models/Params-LR1_base.json --horizon 62 --time 60
 
-# C++ port (see CPP_Model/README.md for the Windows/MSYS2 build)
+# C++ port — Linux/macOS only for this one-liner (`make` builds a Unix-style .so/-rpath binary):
 cd CPP_Model && make && ./unit_lr --params ../Toy_Test_Models/Params-LR1_base.json --horizon 62 --time 60
+# On Windows, `make` does NOT work as-is. Follow the manual MSYS2 UCRT64 build in CPP_Model/README.md
+# (gendef/dlltool to make an import library from the pyscipopt .dll, then two g++ calls), which builds
+# unit_lr.exe; run it with the same --params/--horizon/--time flags as above.
 
 # Co-Pilot page: open Copilot/index.html in any browser.
 # Co-Pilot panel: open simulator/simulator.html, Load a plant (built-in or upload a scenario JSON).
@@ -132,10 +137,10 @@ Beyond the four pipeline stages above, `Final_Model/` has:
 
 | Folder | What it is |
 |---|---|
-| `Reports/` | The two reports (PDF + LaTeX source) -- `Goldratt_Final_Model_Report_v3.pdf` (open first) and `Goldratt_Master_Report.pdf` (deeper per-unit-model writeup) -- and the presentation deck (`Goldratt_Presentation_Deck_v5.pdf`, 47 landscape slides, with LaTeX source `Goldratt_Presentation_Deck_v5.tex` and its two figures, built with pdflatex and the beamer class; it supersedes all earlier decks), plus an editable one-slide copy of the limits and utilisation slide (`Goldratt_Limits_and_U_slide.pptx`) and `Goldratt_Solved_Status.xlsx` (a status table of all 22 shipped solution files: which are proven optimal, which are plan-found-not-proven, which are bound-only). |
+| `Reports/` | The two reports (PDF + LaTeX source) -- `Goldratt_Final_Model_Report.pdf` (open first) and `Goldratt_Master_Report.pdf` (deeper per-unit-model writeup) -- and the presentation deck (`Goldratt_Presentation_Deck.pdf`, 47 landscape slides, with LaTeX source `Goldratt_Presentation_Deck.tex` and its two figures, built with pdflatex and the beamer class; it supersedes all earlier decks), plus `Goldratt_Solved_Status.xlsx` (a status table of all 22 shipped solution files: which are proven optimal, which are plan-found-not-proven, which are bound-only). |
 | `Per_Unit_Model/` | The per-unit MILP (the method) and its runners. |
 | `Final_Model/` | The pipeline (plan, sequence, execute, verify) and the greedy dispatcher, plus diagnostics and two per-stage writeups -- see "Other scripts and writeups in `Final_Model/`" above. |
-| `CPP_Model/` | C++ port of the per-unit MILP (SCIP C API). |
+| `CPP_Model/` | Secondary C++ port of the per-unit MILP (SCIP C API) -- a build-speed experiment, not validated to the same completeness as the Python model, and not under active test. |
 | `Copilot/` | The Co-Pilot page (`index.html`), its engine and benchmark. |
 | `simulator/` | The course simulator with the Co-Pilot panel built in. |
 | `Toy_Test_Models/` | The 14 toy scenarios, hand-derived answers, generators, diagrams. |

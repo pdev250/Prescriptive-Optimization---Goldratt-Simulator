@@ -395,7 +395,7 @@ Sequencing, setups, machines & M2 pools them (one minute budget per group; setup
 Material timing & M2: quantity only. M8: producer-to-consumer flow timing & Exact unit-to-unit matching\\
 Cash timing & M2: one aggregate row. M8: whole horizon only. Repair and verifier: every purchase event & Exact at every purchase event\\
 Proof & Verified plan profit equals the M2 bound (Params-390 from 3.25 days: 12,056) & Branch and bound; 14 toy cases\\
-Scale & M2 in seconds; M8 2,486 s for the week; repair about 1 s & Toys 0.1 to 312 s; the plant is out of reach (about 5,600 units, over 7 million arcs)\\\bottomrule\end{tabular}
+Scale & M2 in seconds; M8 2,486 s for the week; repair about 1 s & Toys 0.1 s to several hundred seconds (LR14 needs 600 s+ to reliably close, see earlier slide); the plant is out of reach (about 5,600 units, over 7 million arcs)\\\bottomrule\end{tabular}
 \begin{itemize}\scriptsize
 \item The ceiling maximises the same objective over a larger feasible set, so its optimum is a proven upper bound, not a plan. The reported ceiling is the tightened aggregate model (per-station unit ceilings from demand explosion, capacity windows, release-time cuts).
 \item Where timing or mid-horizon cash binds (LR3, LR6, LR8), the ceiling is strictly above the true optimum. In Route 2 the greedy dispatcher alone reaches 12,056 at the full week in 0.15 s and 2,640 at three days; the three-day best known plan, 9,862, uses the M8 sequence.
@@ -530,7 +530,7 @@ LR8 rich cash & 590 & 590 & 1\\ LR9 edge & 1,170 & 1,170 & 1\\ LR10 wip & 720 & 
 \begin{itemize}\footnotesize
 \item Root LP equals the optimum on 10 of 15 scenarios (LR4, LR5, LR6, LR8 rich, LR9 to LR14); elsewhere branching closes the gap.
 \item $\dagger$ LR3: optimum 800 proven in long runs (about 500 s with the cash-fixing option, 621 s in another run); inside the 100 s budget the incumbent is weak while the bound (890) is sound.
-\item $\ddagger$ LR14: the bound 708 is already the optimum; the 100 s run keeps a weak incumbent (590), and the 200 s baseline run proves 708 in 128 s.
+\item $\ddagger$ LR14: the bound 708 is already the optimum, and it is reachable, but the per-unit solve shows real run-to-run timing variability on this case rather than a fixed close time -- on retest, time-limited runs gave a weak incumbent (472 at 250 s, 20\% gap still open at 500 s), and a separate run with a 1{,}200 s budget proved 708 in 352 s. Budget at least 600 s for this case; do not rely on it closing within 200 s.
 \item Source: v6 validation regression table (core configuration, 100 s limit), kept as docs/V6\_regression\_table.md.
 \end{itemize}
 \end{frame}
@@ -541,7 +541,7 @@ LR8 rich cash & 590 & 590 & 1\\ LR9 edge & 1,170 & 1,170 & 1\\ LR10 wip & 720 & 
 LR1 base & flow + precedence & 62 & 880\\ LR2 setup & changeovers & 60 & 800\\ LR3 cash & binding cash & 62 & 800\\ LR4 fanout & routing binaries & 40 & 450\\ LR5 coef & 3-input convergence & 50 & 990\\ LR6 sell-or-continue & sale vs consume & 40 & 595\\ LR7 rates & 2 raws + fixed exp. & 30 & 300\\ LR8 diamond cash & convergence, cash (rich 590) & 45 & 540\\ LR9 edge & loss chains rejected & 60 & 1,170\\ LR10 wip & opening WIP & 30 & 720\\ LR11 changeover & setup economics & 45 & 540\\ LR12 setup diamond & setups + cash & 90 & 1,248\\ LR13 multi setup cash & coef-1, cash binds & 78 & 1,190\\ LR14 deep diamond & deep BOM + setups & 80 & 708\\\bottomrule\end{tabular}\end{column}
 \begin{column}{.42\textwidth}\footnotesize
 \begin{itemize}
-\item Count: 14 toy cases; LR8 is run at two cash levels, so 15 scenarios, all with independently derived optima and no disagreements. 13 of 15 close inside a 100 s budget; LR14 is proven in 128 s on the baseline run, LR3 only in long runs.
+\item Count: 14 toy cases; LR8 is run at two cash levels, so 15 scenarios, all with independently derived optima and no disagreements. 13 of 15 close inside a 100 s budget; LR14's bound is reachable but solve time varies run to run (see previous slide); LR3 only in long runs.
 \item Each optimum confirmed three ways: the per-unit model, an independent replay checker, and hand derivation; plus a time-indexed cross-check for non-setup cases.
 \item The C++ port reproduces LR1 880, LR6 595, LR10 720, LR13 1,190 (SCIP 10.0); LR8 and LR12 matched Python in the earlier run.
 \item 39 solvable random instances $\times$ 5 configurations: zero profit mismatches.
@@ -636,7 +636,7 @@ On the toys all three numbers exist and coincide (solver bound = incumbent = han
 \begin{columns}[T]\begin{column}{.55\textwidth}
 \begin{itemize}
 \item \key{Setup semantics.} Setup time is read from the machine-group configuration only, in the Python and C++ loaders; the simulator's per-node values are kept equal to it. First use of a station and every station switch pay the group setup; staying pays zero.
-\item \key{Readiness is a floor, not a gate.} In the per-unit model, the simulator and M8 a machine may arrive early and run its setup during the material wait. The stored week plan was produced under the stricter rule, which stays valid.
+\item \key{Readiness is a floor, not a gate.} In the per-unit model, the simulator and M8 alike, a machine may arrive early and run its setup during the material wait. The stored week plan was produced under the stricter rule, which stays valid.
 \item \key{Sale node on the last row.} The simulator sells only on the last grid row: demand node A10 for LR12 and LR13, A12 for LR14.
 \item \key{Latest-start bound.} $ub=H-T_s-p_s$ removes only units that could never reach a sale by $H$; deleting such a unit keeps any schedule feasible.
 \end{itemize}\end{column}
@@ -715,7 +715,7 @@ Full demand (40 F10, 40 A10, 50 D10) would need blue 2{,}260 min of 120 (1{,}883
 \begin{columns}[T]\begin{column}{.48\textwidth}\textbf{What is established}
 \begin{itemize}
 \item An exact per-unit MILP with no time grid: model size follows demand, not the horizon.
-\item Proven optima on all 14 toy cases (15 scenarios), cross-checked by replay, hand derivation and a C++ port.
+\item Proven optima on all 14 toy cases (15 scenarios), cross-checked by replay and hand derivation, with a subset re-checked by a secondary C++ port.
 \item Full plant: best known plan 12,056 with proven upper bound 12,056 from 3.25 days (optimal under the stated conventions); 3 days bracketed at [9,862, 12,056]; 1 and 2 days bracketed, negative or near zero.
 \item Fastest full delivery bracketed at [1,416, 1,544] minutes.
 \end{itemize}\end{column}
@@ -733,7 +733,7 @@ Full demand (40 F10, 40 A10, 50 D10) would need blue 2{,}260 min of 120 (1{,}883
 \item \key{One idea:} every unit is a distinct job with a continuous start time; machines follow routes through their jobs; material is matched unit to unit; cash is checked at every purchase.
 \item \key{One objective:} profit = revenue $-$ purchases $-$ fixed, refined by total setup and production flow.
 \item \key{Six constraint families,} each an exact floor with a stated reason; nothing in the model is approximate.
-\item \key{Exact tightening} (readiness floors, box-derived big-Ms) brought the LP bound to the optimum on the toy suite: 14 toy cases (15 scenarios) proven optimal, confirmed three ways plus a C++ port.
+\item \key{Exact tightening} (readiness floors, box-derived big-Ms) brought the LP bound to the optimum on the toy suite: 14 toy cases (15 scenarios) proven optimal, confirmed three ways, with a subset also re-checked by a secondary C++ port.
 \item \key{Plan versus proof:} the Co-Pilot plans one week; optimality is proven over each toy's own short horizon.
 \item \key{Full plant:} best known plan 12,056 with a proven upper bound of 12,056, reached from 3.25 days; fastest delivery bracketed within 9\% of a proven floor.
 \end{itemize}
