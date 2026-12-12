@@ -32,21 +32,10 @@ It opens with the real scale of the problem, builds the method on one small case
 \end{frame}
 
 \begin{frame}{The scale of the problem: a real plant (\texttt{Params-310})}
-\begin{columns}[T]\begin{column}{.52\textwidth}
-\begin{center}
-\begin{tikzpicture}\node[shot]{Process Simulator screenshot:\\ \texttt{Params-310} loaded, full network\\ \emph{(screenshot to be inserted)}};\end{tikzpicture}
-\end{center}
-\end{column}
-\begin{column}{.44\textwidth}\small
-\begin{itemize}
-\item \key{19 production stations}, 7 of them sellable end products, fed by 4 raw materials.
-\item Several machine groups, each pooling multiple identical machines; one group is always the bottleneck.
-\item Shared raw material and shared machines across chains, the same way a real factory floor is shared, not a single clean assembly line.
-\item A starting cash balance \emph{and} a fixed weekly expense sit on top of all of this --- not just a scheduling problem, a cash-timing problem too.
-\end{itemize}
-\end{column}\end{columns}
-\vspace{2mm}
-\centering\footnotesize This is the real scale this project operates at. The rest of this talk builds the method on a case small enough to check by hand --- then comes back to this plant.
+\vspace{-1mm}
+\begin{center}\includegraphics[width=.96\linewidth]{net_params310.png}\end{center}
+\vspace{-1mm}
+{\footnotesize This is the real scale the project operates at: \key{19 stations} across five machine groups, \key{three} sellable products, four raw inputs. Note the shared structure --- \texttt{B3} is built from two chains and then feeds two more, machines are pooled, and a tight starting cash plus a fixed weekly expense sit on top. The rest of the talk builds the method on a case small enough to check by hand, then returns here.}
 \end{frame}
 
 \begin{frame}{The problem, in one line}
@@ -72,19 +61,16 @@ It opens with the real scale of the problem, builds the method on one small case
 \end{frame}
 
 \begin{frame}{A case simple enough to check by hand: \texttt{LR3\_cash}}
-\begin{columns}[T]\begin{column}{.5\textwidth}
-\begin{center}
-\begin{tikzpicture}\node[shot]{Process Simulator screenshot:\\ \texttt{LR3\_cash} loaded\\ \emph{(screenshot to be inserted)}};\end{tikzpicture}
-\end{center}
-\footnotesize\centering Key: raw $\to$ A3/B3 (blue, $\times2$) $\to$ A6 (cyan, $\times1$, bottleneck) $\to$ A9 (red, $\times1$) $\to$ sell. A mirror chain (C3/D3$\to$C6$\to$C9) is the strictly worse twin.
+\begin{columns}[T]\begin{column}{.57\textwidth}
+\includegraphics[width=\linewidth]{net_lr3cash.png}
 \end{column}
-\begin{column}{.46\textwidth}\small
+\begin{column}{.41\textwidth}\small
 \begin{itemize}
-\item Same mechanics as \texttt{Params-310} --- shared machines, shared raw material, cash timing --- just far fewer moving parts, so \emph{every} number can be verified without a computer.
-\item \key{Left chain} needs 5 cyan-minutes per finished unit. \key{Right chain} needs 8. Cyan is the one shared bottleneck machine, so left is the better bottleneck-minute, exactly as the Theory of Constraints predicts.
-\item Horizon $H=62$ minutes. Starting cash 40 (deliberately tight).
-\item Price 100, raw cost 20 (2 units of raw per finished unit), margin 80 either side.
-\end{itemize}\end{column}\end{columns}
+\item Same mechanics as \texttt{Params-310} --- shared machines, a shared raw, cash timing --- with far fewer parts, so \emph{every} number can be checked without a computer.
+\item \key{Left chain} (through \texttt{A6}) needs 5 cyan-minutes per finished unit; \key{right chain} (through \texttt{C6}) needs 8. Cyan is the one shared bottleneck machine (gold outline), so left is the better bottleneck-minute --- exactly what the Theory of Constraints predicts.
+\item Horizon $H=62$, starting cash 40 (deliberately tight). Price 100, raw 10 ($\times2$ per unit), margin 80 either side.
+\end{itemize}
+\end{column}\end{columns}
 \end{frame}
 
 \begin{frame}{Step 1: build the $U$ matrix --- how many units can each station ever make?}
@@ -208,22 +194,20 @@ Ratio to 1$\times$ & 1.0 & 2.3 & 3.5\\\bottomrule
 \end{frame}
 
 \begin{frame}{Does this hold on a real plant? \texttt{Params-310}}
-\begin{columns}[T]\begin{column}{.5\textwidth}
-\begin{center}
-\begin{tikzpicture}\node[shot]{Process Simulator screenshot:\\ \texttt{Params-310} (or a later horizon)\\ \emph{(screenshot to be inserted)}};\end{tikzpicture}
-\end{center}
-\end{column}
-\begin{column}{.46\textwidth}\small
+\begin{columns}[T]\begin{column}{.44\textwidth}\small
 \begin{center}\begin{tabular}{@{}lrr@{}}\toprule
-Horizon & Proven optimal profit & Ceiling\\\midrule
+Horizon & Proven optimal & Ceiling\\\midrule
 150 min & $-$9{,}560 & $-$9{,}380\\
 200 min & $-$9{,}085 & $-$8{,}660\\\bottomrule
 \end{tabular}\end{center}
-\vspace{2mm}
+\vspace{1mm}
+The same 19-station network shown at the start of this talk --- now actually solved, not just drawn.
+\end{column}
+\begin{column}{.52\textwidth}\small
 \begin{itemize}
-\item Same model, same proof standard as the toy case --- now on 19 stations, 7 sellable products, 4 raw materials.
-\item Both still negative: expected at this scale --- one fixed weekly expense is charged in full even at a 150--200 minute window, well before a week's worth of revenue could possibly offset it.
-\item The real finding: the solver \key{proves} the true optimum on a real plant in under half a minute, not just on an 8-station toy.
+\item Two horizons tried, both \key{proven to optimality} (gap 0\%) by the same model as the toy case --- $H{=}200$ in 25.8 seconds.
+\item Both deeply negative, and expected at this scale: the fixed weekly expense is charged in full even inside a 150--200 minute window, long before a week of revenue could offset it.
+\item The finding is the proof, not the sign: the solver \key{certifies} the true optimum on a real 19-station plant in seconds, not just on an 8-station toy.
 \end{itemize}
 \end{column}\end{columns}
 \end{frame}
