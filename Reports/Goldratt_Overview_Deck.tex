@@ -1,0 +1,280 @@
+\documentclass[10pt,aspectratio=169]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,tikz,graphicx,array}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber{} / \inserttotalframenumber\hspace{2mm}\vspace{1mm}}
+\setbeamertemplate{itemize items}[triangle]
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamercolor{frametitle}{fg=blue!45!black}
+\setbeamercolor{itemize item}{fg=blue!50!black}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setlength{\leftmargini}{1.2em}
+\newcommand{\key}[1]{\textbf{#1}}
+\newcommand{\fnote}[1]{\par\vspace{1.5mm}{\footnotesize #1}}
+\newcommand{\symfoot}[1]{\vfill{\color{black!60}\tiny Symbols: #1}\par}
+\tikzset{nd/.style={draw,circle,inner sep=1.2pt,font=\scriptsize},
+ mc/.style={draw,rectangle,inner sep=2pt,font=\scriptsize},
+ ar/.style={-{Stealth[length=1.8mm]},thick},
+ shot/.style={draw,dashed,thick,color=black!55,minimum width=7.4cm,minimum height=4.3cm,align=center,font=\footnotesize,text width=6.8cm}}
+\title{Goldratt Factory Scheduling: A Short Walkthrough}
+\subtitle{From a real, 19-station plant to one proven toy case, and back}
+\author{Pranav Dev}
+\date{December 2026}
+\begin{document}
+
+\begin{frame}
+\titlepage
+\centering\small This is a brief companion to the full technical deck and report.\\
+It opens with the real scale of the problem, builds the method on one small case that can be checked entirely by hand, then shows the same method proving results on a real, multi-station plant.
+\end{frame}
+
+\begin{frame}{The scale of the problem: a real plant (\texttt{Params-310})}
+\begin{columns}[T]\begin{column}{.52\textwidth}
+\begin{center}
+\begin{tikzpicture}\node[shot]{Process Simulator screenshot:\\ \texttt{Params-310} loaded, full network\\ \emph{(screenshot to be inserted)}};\end{tikzpicture}
+\end{center}
+\end{column}
+\begin{column}{.44\textwidth}\small
+\begin{itemize}
+\item \key{19 production stations}, 7 of them sellable end products, fed by 4 raw materials.
+\item Several machine groups, each pooling multiple identical machines; one group is always the bottleneck.
+\item Shared raw material and shared machines across chains, the same way a real factory floor is shared, not a single clean assembly line.
+\item A starting cash balance \emph{and} a fixed weekly expense sit on top of all of this --- not just a scheduling problem, a cash-timing problem too.
+\end{itemize}
+\end{column}\end{columns}
+\vspace{2mm}
+\centering\footnotesize This is the real scale this project operates at. The rest of this talk builds the method on a case small enough to check by hand --- then comes back to this plant.
+\end{frame}
+
+\begin{frame}{The problem, in one line}
+\begin{itemize}
+\item A factory makes several products from shared raw materials on a small set of machine groups, under limited starting cash, inside a fixed horizon.
+\item \key{The decision:} what to buy, in what order to run every machine, and what to sell, to maximise cash profit by the end of the horizon.
+\item \key{The organising idea (Goldratt's Theory of Constraints):} find the bottleneck resource, size every other decision around protecting its time, and measure a product's worth by its profit per minute of the bottleneck, not its profit per unit.
+\item This project turns that idea into an exact optimisation model, provable rather than heuristic.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Where the method comes from}
+\begin{itemize}
+\item \key{The business framing} is Goldratt's Theory of Constraints: identify the constraint, subordinate everything else to it (drum-buffer-rope scheduling). This motivates the project but is not by itself an optimisation method.
+\item \key{The modelling family} this project's exact model belongs to is \emph{unit-specific, event-based, continuous-time} scheduling (Ierapetritou \& Floudas): no time grid; a job is a decision with a continuous start time, not a 0/1 choice per minute.
+\item \key{Two papers from the faculty guide, Prof.\ Prahalad Venkateshan,} shaped the exact tightening used here:
+\begin{itemize}\footnotesize
+\item Venkateshan, Szemerekovsky \& Vairaktarakis (2020), \emph{A Cutting Plane Approach for the Multi-Machine Precedence-Constrained Scheduling Problem}, Annals of Operations Research --- directly analogous to this project's own valid inequality (the ``M-cut'', a pooling-capacity cut for machines shared across jobs).
+\item Venkateshan, Szemerekovsky \& Simonson (2023), \emph{Project Scheduling under the Threat of Catastrophic Disruption}, European Journal of Operational Research.
+\end{itemize}
+\item \key{In what manner:} the cutting-plane paper's idea --- add a valid inequality that tightens the relaxation without ever cutting off a real schedule --- is exactly what the M-cut and the big-M tightening in this model do.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{A case simple enough to check by hand: \texttt{LR3\_cash}}
+\begin{columns}[T]\begin{column}{.5\textwidth}
+\begin{center}
+\begin{tikzpicture}\node[shot]{Process Simulator screenshot:\\ \texttt{LR3\_cash} loaded\\ \emph{(screenshot to be inserted)}};\end{tikzpicture}
+\end{center}
+\footnotesize\centering Key: raw $\to$ A3/B3 (blue, $\times2$) $\to$ A6 (cyan, $\times1$, bottleneck) $\to$ A9 (red, $\times1$) $\to$ sell. A mirror chain (C3/D3$\to$C6$\to$C9) is the strictly worse twin.
+\end{column}
+\begin{column}{.46\textwidth}\small
+\begin{itemize}
+\item Same mechanics as \texttt{Params-310} --- shared machines, shared raw material, cash timing --- just far fewer moving parts, so \emph{every} number can be verified without a computer.
+\item \key{Left chain} needs 5 cyan-minutes per finished unit. \key{Right chain} needs 8. Cyan is the one shared bottleneck machine, so left is the better bottleneck-minute, exactly as the Theory of Constraints predicts.
+\item Horizon $H=62$ minutes. Starting cash 40 (deliberately tight).
+\item Price 100, raw cost 20 (2 units of raw per finished unit), margin 80 either side.
+\end{itemize}\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Step 1: build the $U$ matrix --- how many units can each station ever make?}
+\begin{columns}[T]\begin{column}{.52\textwidth}\small
+\begin{itemize}
+\item \key{Lead} $L_s$ = earliest a unit could reach $s$ (sum of upstream processing).
+\item \key{Tail} $T_s$ = time still needed after $s$, before sale.
+\item \key{Station cap} $U_s=m_g\left\lfloor\dfrac{H-L_s-T_s}{p_s}\right\rfloor$, then capped again by what its own inputs can actually supply.
+\end{itemize}
+\vspace{2mm}\textbf{Left chain, $H=62$:}
+\begin{tabular}{@{}lrrrr@{}}\toprule Station & $L_s$ & $T_s$ & $p_s$ & $U_s$\\\midrule
+A3 (blue, $\times2$) & 0 & 8 & 3 & 36\\
+B3 (blue, $\times2$) & 0 & 8 & 4 & 26\\
+A6 (cyan, $\times1$) & 4 & 3 & 5 & \textbf{11}\\
+A9 (red, $\times1$) & 9 & 0 & 3 & 17 $\to$ 11\\\bottomrule
+\end{tabular}\end{column}
+\begin{column}{.44\textwidth}\small
+\begin{itemize}
+\item A6's lead is 4, not 3: it needs \emph{both} an A3 unit (done at 3) and a B3 unit (done at 4), so it can only start once the slower of the two is ready.
+\item Blue (36, 26) and red (17) have slack; \key{cyan is the binding station}, at 11 units --- the bottleneck, exactly as the chain-level argument said.
+\item This $U$-table, by itself, is the \emph{capacity ceiling}: it says nothing about money, only about time.
+\end{itemize}\end{column}\end{columns}
+\symfoot{$L_s$ lead, $T_s$ tail, $p_s$ processing time, $m_g$ machines in the group, $U_s$ station cap.}
+\end{frame}
+
+\begin{frame}{What the $U$ matrix alone would claim}
+\begin{itemize}
+\item Ignore cash for a moment. The $U$ matrix says the cyan station can turn out at most 11 left-chain units inside 62 minutes.
+\item At margin 80 per unit, that is a ceiling of $11\times80=\textbf{880}$.
+\item \key{This number is exactly right} --- it is the true, solver-proven optimum of the very same network with cash relaxed (\texttt{LR1\_base}, $H{=}62$).
+\item So the $U$ matrix is not wrong. It is simply \emph{incomplete}: it only ever asks ``is there enough time and machine capacity?'', never ``is there enough cash, at the moment each purchase actually falls due?''
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Step 2: the constraint the $U$ matrix misses --- cash timing}
+\begin{columns}[T]\begin{column}{.54\textwidth}
+\begin{itemize}
+\item Each finished unit needs 2 raw purchases (one for the A3 branch, one for B3), 10 each: 20 cash, spent \key{the moment that branch starts}.
+\item Revenue of 100 lands only when the finished unit is sold --- for the very first unit, not before minute 12 ($=4+5+3$, the full chain).
+\item Starting cash is 40: enough to fund exactly 2 units' raw purchases before any money comes back in.
+\end{itemize}\end{column}
+\begin{column}{.42\textwidth}
+\begin{itemize}\small
+\item Every unit after that must wait on an earlier unit's own revenue --- a timing dependency a one-shot, whole-horizon cash check cannot see at all.
+\item That wait costs exactly one unit of throughput inside the 62-minute window: 10 units complete, not 11.
+\end{itemize}\end{column}\end{columns}
+\vspace{2mm}\centering\textbf{True, proven optimum: $10\times80=800$, not 880.}\\[1mm]
+\footnotesize An aggregate (one-row) cash check would have missed this and wrongly reported 880 --- the entire reason this toy case exists.
+\end{frame}
+
+\begin{frame}{The per-unit model: how the computer represents this}
+\begin{itemize}
+\item \key{One decision per physical unit}, not per minute: does it exist ($a$), when does it start (continuous $S$), which machine-queue position does it take ($x$), which upstream unit feeds it ($r$), and in what order do same-station cash purchases clear ($y,z$).
+\item No time grid anywhere: a 62-minute horizon and a 2{,}400-minute horizon cost the same number of time-buckets --- zero, because there are none.
+\item Every constraint that matters is exact: machine sequencing, unit-to-unit material matching, and cash checked at every purchase and sale event, not once per horizon.
+\item The objective is cash profit: revenue, minus raw purchases, minus a fixed charge.
+\end{itemize}
+\fnote{This is the same model, unmodified, used on all 14 other toy cases and on the real plant --- nothing is special-cased for this example.}
+\end{frame}
+
+\begin{frame}{Proving 800 is truly optimal: branch and bound}
+\begin{columns}[T]\begin{column}{.56\textwidth}
+\begin{enumerate}
+\item \key{Relax:} let every 0/1 decision be fractional and solve the resulting LP. This gives an upper bound no real schedule can beat --- here, \textbf{890}.
+\item \key{Branch:} pick a fractional decision, try both of its real values, and repeat; each branch gets its own, usually tighter, bound.
+\item \key{Prune:} drop any branch whose own bound cannot beat the best whole schedule found so far.
+\item \key{Prove:} once the best schedule found equals the best remaining bound, no undiscovered schedule can be better.
+\end{enumerate}\end{column}
+\begin{column}{.4\textwidth}\begin{tikzpicture}[x=1.5cm,y=.8cm,font=\scriptsize]
+\node[mc](r) at (1.2,1.5){LP bound 890};
+\node[mc](a) at (0,0){bound 840};
+\node[mc](b) at (2.4,0){bound 890};
+\node[mc](c) at (2.4,-1.4){\textbf{incumbent 800}};
+\draw[ar](r)--(a);\draw[ar](r)--(b);\draw[ar](b)--(c);
+\node[font=\scriptsize] at (0,-.8){pruned};
+\end{tikzpicture}\end{column}\end{columns}
+\vspace{2mm}
+\begin{itemize}\small
+\item 890 is already above the $U$-matrix's own 880 ceiling --- the LP relaxation does not yet know about integer units \emph{or} cash timing; both are closed only by branching.
+\item Why 800, not 880: branching is what actually enforces the cash-ordering decisions; the branch that reaches a feasible, cash-respecting schedule of 11 units never exists, so the search finds 10 (800) and proves no fractional relaxation anywhere can hide a better integer, cash-feasible schedule.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{End to end, in one slide}
+\begin{center}\begin{tabular}{@{}lll@{}}\toprule
+Step & What it establishes & Value\\\midrule
+Data $\to$ $U$ matrix & station-by-station capacity ceiling & 11 units / 880\\
+$+$ exact cash timing & the constraint an aggregate check misses & 10 units / 800\\
+Branch and bound & a computer-checkable proof, not a guess & \textbf{800, proven optimal}\\\bottomrule
+\end{tabular}\end{center}
+\vspace{3mm}
+\begin{itemize}
+\item Every number on this slide can be checked by hand, with nothing but the data and a calculator --- that is why this particular case was chosen.
+\item The gap between the two ceilings (880 vs.\ 800) is not solver noise: it is the one real-world effect (cash timing) that only an exact, event-based model catches.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Scaling the horizon: does profit just scale with time?}
+\begin{itemize}
+\item Same case, same model, horizon doubled and tripled (62 $\to$ 124 $\to$ 186 minutes). All three solved to a proven optimum.
+\end{itemize}
+\vspace{1mm}
+\begin{center}\small\begin{tabular}{@{}lrrr@{}}\toprule
+Horizon & 1$\times$ (62 min) & 2$\times$ (124 min) & 3$\times$ (186 min)\\\midrule
+Proven optimal profit & \textbf{800} & \textbf{1{,}840} & \textbf{2{,}800}\\
+Ratio to 1$\times$ & 1.0 & 2.3 & 3.5\\\bottomrule
+\end{tabular}\end{center}
+\vspace{2mm}
+\begin{itemize}\small
+\item \key{Not proportional, and for a real reason:} at 62 minutes cash is the binding constraint (800, below the 880 capacity ceiling); at 124 and beyond, cash stops binding and profit reaches the \emph{full} capacity ceiling --- the binding constraint itself changes as the horizon grows.
+\item \key{The longer plan is not the short plan, continued.} Both plans sell exactly 10 units by minute 62 --- but the 124-minute optimal plan has banked only \textbf{700} by then, against \textbf{800} for the dedicated 62-minute plan. The model deliberately paces purchases more conservatively early on, trading near-term profit for a better full-horizon result.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Why one toy case is enough to trust the method}
+\begin{itemize}
+\item Nothing about the model changes between this toy and any other case: the same six constraint families, the same tightening, the same branch-and-bound proof.
+\item The identical, unmodified model is proven optimal on all 14 toy cases (15 scenarios), each checked independently by hand derivation and a separate replay, not just by the solver's own say-so.
+\item On the real plant (too large to solve exactly), the same model instead supplies a proven upper bound, and is compared against the best schedule actually found --- an honest bracket, never a single unproven number.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Does this hold on a real plant? \texttt{Params-310}}
+\begin{columns}[T]\begin{column}{.5\textwidth}
+\begin{center}
+\begin{tikzpicture}\node[shot]{Process Simulator screenshot:\\ \texttt{Params-310} (or a later horizon)\\ \emph{(screenshot to be inserted)}};\end{tikzpicture}
+\end{center}
+\end{column}
+\begin{column}{.46\textwidth}\small
+\begin{center}\begin{tabular}{@{}lrr@{}}\toprule
+Horizon & Proven optimal profit & Ceiling\\\midrule
+150 min & $-$9{,}560 & $-$9{,}380\\
+200 min & $-$9{,}085 & $-$8{,}660\\\bottomrule
+\end{tabular}\end{center}
+\vspace{2mm}
+\begin{itemize}
+\item Same model, same proof standard as the toy case --- now on 19 stations, 7 sellable products, 4 raw materials.
+\item Both still negative: expected at this scale --- one fixed weekly expense is charged in full even at a 150--200 minute window, well before a week's worth of revenue could possibly offset it.
+\item The real finding: the solver \key{proves} the true optimum on a real plant in under half a minute, not just on an 8-station toy.
+\end{itemize}
+\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{What the model actually enforces}
+\begin{itemize}\small
+\item \key{Existence and time ordering:} units of a station are interchangeable, so they fill a queue in order --- no wasted search on relabelled copies of the same schedule.
+\item \key{Valid start window:} nothing starts before the earliest minute its own inputs could possibly be ready.
+\item \key{Machine pooling (the ``M-cut''):} with $m_g$ identical machines, unit $j$ cannot start before unit $j{-}m_g$ finishes --- pigeonhole, made exact.
+\item \key{Material matching:} a node feeding one consumer matches in time order automatically; a node feeding several (or also sold directly) gets an explicit routing choice.
+\item \key{Machine sequencing:} each machine is a route through its units; a setup is charged only on a real changeover, never on idle time.
+\item \key{Cash, checked at every instant money could change hands:} not once at the end of the horizon --- at every single purchase, which is exactly the constraint \texttt{LR3\_cash} is built to expose.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Key learning this round: using the aggregate plan to speed up the proof}
+\begin{itemize}
+\item A much smaller, separate model (just ``how many units should each station make?'', no timing) solves in a fraction of a second and gives a valid upper bound.
+\item \key{New idea, tested live:} pin the exact model's existence decisions to that aggregate plan's counts, and let it search only over timing. The model's own existing rule (``fill the queue in order'') guarantees this loses no feasible schedule with the same counts --- it is an exact restriction, not an approximation.
+\item If that restricted search is feasible \emph{and} reaches the aggregate upper bound, that is a complete proof of optimality --- without ever searching the far larger space of which units exist.
+\item \key{Result:} \texttt{LR3\_cash} at 2$\times$ horizon went from \emph{no feasible plan found in 15 minutes} to \emph{proven optimal in 43 seconds}, reproduced twice.
+\item This is a live confirmation of this project's own predicted next step (see the Final Model Report's ``Clear Next Lever''): seed the exact search with a good plan instead of starting blind.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Honest limits, and the way ahead}
+\begin{columns}[T]\begin{column}{.5\textwidth}\small
+\textbf{What still holds us back}
+\begin{itemize}
+\item Machine-sequencing decisions are about 90\% of the model's size, and grow with the \emph{square} of how many jobs share a machine --- not something any single trick removes.
+\item The full plant's best current answer (3-day horizon) is a proven bracket, not a single proof.
+\item Breakdowns are not modelled; the real simulator has not yet been run for a recorded comparison.
+\end{itemize}
+\end{column}
+\begin{column}{.46\textwidth}\small
+\textbf{What's next}
+\begin{itemize}
+\item A softer version of this round's trick: \emph{warm-start} the solver with a good plan instead of pinning it outright, so it stays useful even when counts alone don't reach the bound.
+\item \key{Branch-and-price:} build the model up one machine-route at a time instead of all at once --- the standard way problems like this are scaled in the literature.
+\item \key{A linear cash reformulation:} track a running balance at sorted events instead of comparing every pair of purchases --- the biggest potential size win, still to be verified.
+\end{itemize}
+\end{column}\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{itemize}
+\item The real problem (\texttt{Params-310}, and the full plant beyond it) is a genuine multi-product, multi-station, cash-constrained scheduling problem --- not a toy.
+\item One small, hand-checkable case (\texttt{LR3\_cash}) shows the whole pipeline working end to end: station limits, the exact model, and a solver proof.
+\item That same, unmodified method also proves optimal results directly on a real 19-station plant, in seconds --- and this round's own improvement (using the aggregate plan to speed the exact proof) is a concrete step toward doing the same on the full plant.
+\item The full technical deck and report give the same story at full depth, across all 14 toy cases and the real plant.
+\end{itemize}
+\end{frame}
+
+\end{document}

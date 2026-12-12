@@ -1293,6 +1293,35 @@ reformulation} (tracking a running balance at sorted events instead of comparing
 turns the
 quadratic cash block linear --- the biggest size win, but a real reformulation to verify).
 
+\subsection*{Update (12 December): this lever, tested}
+The warm-start idea above has since been tried, in a slightly stronger form than originally proposed. Rather than
+handing the solver a full schedule as a MIP start, the implemented version (\code{export\_exact\_schedules.py},
+``Phase A'') first solves the small aggregate model for a valid upper bound and a station-by-station unit count,
+then \emph{pins} the per-unit model's existence binaries to that count and searches only over timing. Because the
+model already enforces ``first units first'' (Section~\ref{sec:constraints}), pinning the counts this way is an
+exact restriction, not an approximation: if the restricted search reaches the aggregate bound, that is a complete
+optimality proof, obtained without ever searching the existence binaries at all. The free-count model is kept,
+unchanged, as a fallback (``Phase B'') whenever Phase A's restricted problem is infeasible or falls short of the
+bound.
+
+On \code{LR3\_cash} itself at $H=62$, Phase A falls through to Phase B exactly as expected: the aggregate plan's own
+counts are not cash-schedulable there, which is the entire reason this toy case exists, so the caveats and figures
+above for $H=62$ are unchanged. The lever's payoff shows up once the horizon is extended on the same case: at
+$H=124$ (double the horizon), Phase A reaches the aggregate bound directly, taking a per-unit result that had not
+been found in 15 minutes of search down to a certified-optimal 1{,}840 in 43 seconds, reproduced independently
+twice. At $H=186$ (triple), the per-unit route still does not close, but a separate, independently rigorous
+method --- the greedy dispatcher replayed through the cash-safe discrete-event executor --- exactly attains the
+same valid upper bound (2{,}800), which is an equally valid proof of optimality by the same logic (any feasible
+plan attaining a valid bound is optimal, regardless of how it was constructed). The same technique was also tried
+on a real plant config, \code{Params-310} (19 stations): $H=150$ was already proven at $-9{,}560$; $H=200$ is now
+proven at $-9{,}085$, in 25.8 seconds.
+
+None of this closes the full-plant case in Section~\ref{sec:deadends}: the bottleneck there is the machine-sequencing
+arcs, about 90\% of the model's size, which this lever does not touch. What it does confirm is the specific
+mechanism this report predicted --- that the search, not the model, was the weak link on cases with a strong dual
+and a weak primal --- and gives a second, concrete data point (beyond the original LR3 case) that fixing the search
+can turn ``no feasible plan found'' into a certified proof in under a minute.
+
 % ======================================================================
 \part{Beyond the Exact Model: an Engineering Addendum and a Product}\label{part:beyond}
 % ======================================================================
