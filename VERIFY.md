@@ -4,7 +4,7 @@
 
 | Folder | One line |
 |---|---|
-| `Reports/` | The two reports (PDF) -- `Goldratt_Final_Model_Report.pdf` and `Goldratt_Master_Report.pdf` -- and the presentation deck `Goldratt_Presentation_Deck.pdf` (source `.tex` and figures alongside; 47 slides, numbers match the reports and the app). Open `Goldratt_Final_Model_Report.pdf` first, then `Goldratt_Master_Report.pdf` for the per-unit-model depth. |
+| `Reports/` | The two reports (PDF) -- `Goldratt_Final_Model_Report.pdf` and `Goldratt_Master_Report.pdf` -- and the presentation deck `Goldratt_Presentation_Deck.pdf` (source `.tex` and figures alongside; 47 slides, numbers match the reports and the app), plus a brief overview deck (`Goldratt_Overview_Presentation.pdf`, 25 slides, PDF only). Open `Goldratt_Final_Model_Report.pdf` first, then `Goldratt_Master_Report.pdf` for the per-unit-model depth. |
 | `simulator/` | The course simulator with the Co-Pilot panel. Open `simulator.html`. |
 | `Copilot/` | The standalone Co-Pilot page (`index.html`) and its benchmark. |
 | `Toy_Test_Models/` | The 14 toy scenarios (LR1 to LR14) with hand-derived answers. |
